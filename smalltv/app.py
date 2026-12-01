@@ -311,12 +311,47 @@ def selftest(report: Optional[str]) -> int:
     return 0 if ok else 1
 
 
+def screenshots(out: str) -> int:
+    """Zrzuty wszystkich zakładek okna ustawień (do kontroli wyglądu w CI)."""
+    import tkinter as tk
+    from PIL import ImageGrab
+    dpi_aware()
+    tmp = Path(tempfile.mkdtemp(prefix="smalltv-shots-"))
+    os.environ.setdefault("SMALLTV_DATA_DIR", str(tmp / "data"))
+    outp = Path(out)
+    outp.mkdir(parents=True, exist_ok=True)
+    app = App(background=True)
+    app.engine = Engine(app.cfg)
+    app.root = tk.Tk()
+    app.root.withdraw()
+    app.open_settings()
+    win = app.settings.win
+    win.geometry("+20+20")
+    nb = app.settings.nb
+    for i, _tab in enumerate(nb.tabs()):
+        nb.select(i)
+        for _ in range(5):
+            app.root.update()
+        win.lift()
+        win.attributes("-topmost", True)
+        app.root.update()
+        import time as _t
+        _t.sleep(0.4)
+        x, y = win.winfo_rootx(), win.winfo_rooty()
+        w, h = win.winfo_width(), win.winfo_height()
+        ImageGrab.grab(bbox=(x, y, x + w, y + h), all_screens=True).save(outp / f"ui_{i:02d}.png")
+    app.settings.close()
+    app.root.destroy()
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="SmallTVDashboard", description=APP_NAME)
     ap.add_argument("--background", action="store_true", help="start bez otwierania okna (autostart)")
     ap.add_argument("--selftest", nargs="?", const="", metavar="RAPORT", help="sprawdź działanie i zakończ")
     ap.add_argument("--demo", metavar="KATALOG", help="zapisz przykładowe ekrany PNG i zakończ")
     ap.add_argument("--version", action="store_true")
+    ap.add_argument("--screenshots", metavar="KATALOG", help=argparse.SUPPRESS)
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     if args.version:
@@ -325,6 +360,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if args.selftest is not None:
         return selftest(args.selftest or None)
+    if args.screenshots:
+        return screenshots(args.screenshots)
     if args.demo:
         n = render_demos(Path(args.demo))
         if sys.stdout is not None:

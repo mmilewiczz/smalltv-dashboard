@@ -5,6 +5,7 @@ Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path $dir | Out-Null
 Get-ChildItem -Path . -File | Where-Object { $_.Name -like "ci-log.txt" -or $_.Name -like "selftest*.txt" } |
     Copy-Item -Destination $dir
+if (Test-Path ci-shots) { Copy-Item ci-shots -Destination (Join-Path $dir "shots") -Recurse }
 "sha=$env:GITHUB_SHA`nref=$env:GITHUB_REF`nrun=$env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID`nstatus=$env:JOB_STATUS" |
     Out-File (Join-Path $dir "info.txt") -Encoding utf8
 Set-Location $dir

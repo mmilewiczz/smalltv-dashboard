@@ -53,6 +53,10 @@ try {
     $size = (Get-ChildItem dist\SmallTVDashboard -Recurse | Measure-Object Length -Sum).Sum / 1MB
     Say ("Rozmiar aplikacji: {0:N1} MB" -f $size)
     SelfTest $exe "$PWD\selftest-exe.txt"
+    Native "Test działania aplikacji" { python tests/smoke_exe.py $exe ci-shots }
+    Say "`n=== Zrzuty okna ustawień ==="
+    $p = Start-Process -FilePath $exe -ArgumentList "--screenshots", "`"$PWD\ci-shots`"" -Wait -PassThru
+    Say "kod: $($p.ExitCode); plików: $((Get-ChildItem ci-shots -Filter ui_*.png -ErrorAction SilentlyContinue).Count)"
 
     Native "Paczka przenośna" {
         Compress-Archive -Path dist\SmallTVDashboard -DestinationPath "dist\SmallTV-Dashboard-portable-$ver.zip" -Force
