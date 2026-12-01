@@ -71,10 +71,9 @@ def apply(root, mode: str) -> Dict:
     style.map("Toolbutton", background=[("selected", p["sel"]), ("active", p["sel"])],
               foreground=[("selected", "#ffffff")], bordercolor=[("selected", p["accent"])])
     for w in ("TCheckbutton", "TRadiobutton"):
-        style.configure(w, background=p["bg"], foreground=p["fg"], indicatorbackground=p["field"],
-                        indicatorforeground="#ffffff", upperbordercolor=p["border"], lowerbordercolor=p["border"])
-        style.map(w, background=[("active", p["bg"])],
-                  indicatorbackground=[("selected", p["accent"]), ("active", p["sel"])])
+        style.configure(w, background=p["bg"], foreground=p["fg"])
+        style.map(w, background=[("active", p["bg"])])
+    _indicators(root, style, p)
     style.configure("TEntry", fieldbackground=p["field"], foreground=p["fg"], insertcolor=p["fg"],
                     bordercolor=p["border"])
     style.configure("TSpinbox", fieldbackground=p["field"], foreground=p["fg"], background=p["panel"],
@@ -86,6 +85,8 @@ def apply(root, mode: str) -> Dict:
     style.configure("TLabelframe.Label", background=p["bg"], foreground=p["hint"])
     style.configure("TScrollbar", background=p["panel"], troughcolor=p["bg"], bordercolor=p["bg"],
                     arrowcolor=p["hint"])
+    style.map("TScrollbar", background=[("disabled", p["bg"]), ("pressed", p["border"]), ("active", p["sel"])],
+              arrowcolor=[("disabled", p["border"])])
     style.configure("Link.TLabel", foreground=p["link"])
     style.configure("Hint.TLabel", foreground=p["hint"])
     style.configure("Warn.TLabel", foreground=p["warn"])
@@ -94,6 +95,62 @@ def apply(root, mode: str) -> Dict:
     root.option_add("*TCombobox*Listbox.foreground", p["fg"])
     root.option_add("*TCombobox*Listbox.selectBackground", p["accent"])
     return dict(p)
+
+
+_IND: Dict[str, object] = {}  # obrazki znaczników - tk musi mieć do nich stałą referencję
+
+
+def _indicator(kind: str, state: str, p: Dict, px: int) -> Image.Image:
+    """Znacznik pola wyboru / opcji rysowany z 4-krotnym nadpróbkowaniem."""
+    k = 4
+    n = px * k
+    im = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    on = state == "on"
+    fill = p["accent"] if on else p["field"]
+    line = p["accent"] if on else "#6f7076"
+    if state == "dis":
+        fill, line = p["panel"], p["border"]
+    w = max(k, n // 12)
+    if kind == "cb":
+        d.rounded_rectangle((w // 2, w // 2, n - w // 2 - 1, n - w // 2 - 1), radius=n // 5, fill=fill, outline=line,
+                            width=w)
+        if on:
+            pts = [(n * 0.24, n * 0.52), (n * 0.43, n * 0.70), (n * 0.77, n * 0.32)]
+            d.line(pts, fill="#ffffff", width=int(n * 0.13), joint="curve")
+    else:
+        d.ellipse((w // 2, w // 2, n - w // 2 - 1, n - w // 2 - 1), fill=p["field"], outline=line, width=w)
+        if on:
+            r = n * 0.24
+            d.ellipse((n / 2 - r, n / 2 - r, n / 2 + r, n / 2 + r), fill=p["accent"])
+    return im.resize((px, px), Image.LANCZOS)
+
+
+def _indicators(root, style, p: Dict):
+    """Ptaszek zamiast krzyżyka (motyw clam) w polach wyboru i ładne kółka w opcjach."""
+    from PIL import ImageTk
+    if _IND.get("root") is not root:  # nowy interpreter tk (np. drugie okno główne) - nowe obrazki
+        _IND.clear()
+        _IND["root"] = root
+        try:
+            scale = max(1.0, float(root.winfo_fpixels("1i")) / 96.0)
+        except Exception:  # noqa: BLE001
+            scale = 1.0
+        px = max(13, round(14 * scale))
+        _IND["images"] = {f"{kind}_{st}": ImageTk.PhotoImage(_indicator(kind, st, p, px), master=root)
+                          for kind in ("cb", "rb") for st in ("off", "on", "dis")}
+    im = _IND["images"]
+    names = style.element_names()
+    if "stv.Checkbutton.indicator" not in names:
+        style.element_create("stv.Checkbutton.indicator", "image", im["cb_off"],
+                             ("disabled", im["cb_dis"]), ("selected", im["cb_on"]), border=0, sticky="")
+        style.element_create("stv.Radiobutton.indicator", "image", im["rb_off"],
+                             ("disabled", im["rb_dis"]), ("selected", im["rb_on"]), border=0, sticky="")
+    for w in ("Checkbutton", "Radiobutton"):
+        style.layout("T" + w, [(w + ".padding", {"sticky": "nswe", "children": [
+            (f"stv.{w}.indicator", {"side": "left", "sticky": ""}),
+            (w + ".focus", {"side": "left", "sticky": "w", "padding": (6, 0, 0, 0), "children": [
+                (w + ".label", {"sticky": "nswe"})]})]})])
 
 
 def dark_titlebar(win, dark: bool):

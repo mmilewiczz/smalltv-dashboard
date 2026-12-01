@@ -340,17 +340,24 @@ def selftest(report: Optional[str]) -> int:
         app.engine = Engine(app.cfg)  # nieuruchomiony
         app.root = tk.Tk()
         app.root.withdraw()
-        app.open_settings()
-        app.root.update()
-        nb = app.settings.nb
-        tabs = [nb.tab(i, "text") for i in nb.tabs()]
-        for i in range(len(tabs)):
-            nb.select(i)
+        tabs = []
+        for th, lang in (("dark", "zh"), ("light", "en"), ("dark", "pl")):
+            app.cfg["ui_theme"] = th
+            i18n.set_language(lang)
+            app.apply_theme()
+            app.open_settings()
             app.root.update()
-        app.settings.collect()
-        app.settings.close()
+            nb = app.settings.nb
+            tabs = [nb.tab(i, "text") for i in nb.tabs()]
+            for i in range(len(tabs)):
+                nb.select(i)
+                app.root.update()
+            app.settings.collect()
+            app.reopen_settings(len(tabs) - 1)
+            app.root.update()
+            app.settings.close()
         app.root.destroy()
-        return f"{len(tabs)} zakładek"
+        return f"{len(tabs)} zakładek, motywy ciemny/jasny, języki zh/en/pl"
     check("okno ustawień", ui, required=os.name == "nt")
 
     text = "\n".join(lines) + f"\nWYNIK: {'OK' if ok else 'BŁĄD'}\n"
