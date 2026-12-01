@@ -1,0 +1,133 @@
+# SmallTV Dashboard
+
+Aplikacja dla Windows, która zamienia mały ekran **GeekMagic SmallTV Pro** w tablicę informacyjną na biurku. Działa w tle z ikoną przy zegarze i przełącza ekrany co kilkanaście sekund.
+
+| Ekran | Co pokazuje | Co trzeba ustawić |
+|---|---|---|
+| **Claude** | Zużycie limitów subskrypcji: sesja 5 h i tydzień, czas do resetu | Zalogowany Claude Code |
+| **Komputer** | Obciążenie i temperatury CPU/GPU, RAM, VRAM | Nic (temperatura CPU: LibreHardwareMonitor) |
+| **Teraz gra** | Okładka, tytuł i wykonawca z dowolnego odtwarzacza | Nic |
+| **Newsy** | Karuzela najnowszych nagłówków z RSS | Nic (domyślnie Polsat News) |
+| **Steam** | Ostatnio grana gra z okładką, godziny | Klucz Steam API |
+| **Kalendarz** | Najbliższe wydarzenia z odliczaniem | Link iCal z Google/Outlooka |
+| **Odliczanie** | Ile dni do ważnej daty | Daty |
+| **Powietrze** | Jakość powietrza, PM2.5/PM10, prognoza | Miejscowość |
+| **GitHub** | Commity, wykres 14 dni, status buildów | Nazwa repozytorium |
+| **Powiadomienia Claude Code** | Plansza „Gotowe!” / „Czeka na Ciebie” poza kolejką | Jedno kliknięcie w ustawieniach |
+
+Ekrany bez potrzebnych ustawień są po prostu pomijane. „Teraz gra” pojawia się tylko wtedy, gdy coś gra.
+
+## Instalacja
+
+1. Wejdź w zakładkę **[Releases](../../releases)** i pobierz najnowszy plik **`SmallTV-Dashboard-Setup-….exe`**.
+2. Uruchom go. Jeśli Windows pokaże okno „System Windows ochronił ten komputer”, kliknij **Więcej informacji → Uruchom mimo to**. Aplikacja nie ma płatnego certyfikatu podpisu, stąd to ostrzeżenie.
+3. Instalator nie potrzebuje uprawnień administratora. Domyślnie zaznaczone jest „Uruchamiaj automatycznie przy starcie Windows”.
+4. Po instalacji otworzy się okno ustawień. W zakładce **Ogólne** kliknij **Znajdź automatycznie**, potem **Wyślij ekran testowy**, a na koniec **Zapisz i zamknij**.
+
+Gotowe. Aplikacja działa w tle; jej ikona jest przy zegarze (może być schowana pod strzałką **^**).
+
+> **Wersja przenośna:** plik `SmallTV-Dashboard-portable-….zip` z Releases. Rozpakuj i uruchom `SmallTVDashboard.exe`. Autostart włączysz w ustawieniach.
+
+### Wymagania
+
+- Windows 10 lub 11.
+- SmallTV Pro podłączony do **tego samego Wi‑Fi** co komputer. Sieć `GIFTV`, którą ekran tworzy przy pierwszej konfiguracji, potem znika. Tak ma być.
+- Ekran w trybie **albumu zdjęć** (aplikacja przełącza go sama; jeśli nie, wybierz album przyciskiem na obudowie).
+
+## Obsługa
+
+**Ikona przy zegarze** (prawy przycisk myszy):
+
+- **Ustawienia…** (albo dwuklik na ikonie)
+- **Pokaż teraz** – wybrany ekran przez minutę
+- **Wstrzymaj wyświetlanie**
+- **Uruchamiaj z Windows**
+- **Otwórz folder z logami**
+- **Zakończ**
+
+Kolor kropki na ikonie: 🟢 działa, 🟠 ostrzeżenie (np. nic do pokazania), 🔴 nie widzi ekranu, ⚪ wstrzymane. Po najechaniu myszą widać szczegóły.
+
+**Okno ustawień:** każdy ekran ma swoją zakładkę z opisem, polami, instrukcją „Jak to ustawić” z przyciskami do potrzebnych stron, a z prawej **podgląd** i przycisk **Pokaż teraz na SmallTV**. Kolejność ekranów i ich włączanie ustawisz w zakładce **Ogólne**.
+
+## Konfiguracja poszczególnych ekranów
+
+### Claude
+Potrzebny jest **Claude Code zalogowany kontem claude.ai** (Pro lub Max). W PowerShell:
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Jeśli po instalacji `claude` nie jest rozpoznawane, dodaj folder do PATH:
+
+```powershell
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";$env:USERPROFILE\.local\bin", "User")
+$env:Path += ";$env:USERPROFILE\.local\bin"
+```
+
+Potem uruchom `claude`, zaloguj się kontem claude.ai i wpisz `/exit`. Claude Code nie musi być włączony. Aplikacja korzysta tylko z zapisanego logowania i w razie potrzeby sama je odświeża (da się to wyłączyć w ustawieniach). Nie używaj `claude setup-token`, bo taki token nie ma uprawnienia do odczytu limitów.
+
+### Komputer
+Obciążenie CPU, RAM, dysk i karta NVIDIA działają od razu. **Temperatura procesora** (i kart AMD/Intel) wymaga darmowego programu **LibreHardwareMonitor**: uruchom go jako administrator i w menu *Options* zaznacz *Remote Web Server → Run*, *Run On Windows Startup* oraz *Start Minimized*.
+
+### Newsy
+Domyślnie Polsat News. W zakładce możesz dodać gotowe źródła z listy albo wkleić adres RSS dowolnego serwisu (format `Nazwa | adres`).
+
+### Steam
+Klucz API zdobędziesz na <https://steamcommunity.com/dev/apikey> (jako domenę wpisz np. `localhost`). Wklej klucz i link do swojego profilu. W Steamie ustaw *Edytuj profil → Prywatność → Szczegóły gier: Publiczne*.
+
+### Kalendarz
+Google Calendar: *Ustawienia → wybierz kalendarz → Integracja kalendarza → Tajny adres w formacie iCal*. Outlook: *Ustawienia → Kalendarz → Kalendarze udostępnione → Opublikuj*. Link działa jak hasło – nie udostępniaj go nikomu.
+
+### Powiadomienia Claude Code
+Zakładka **Powiadomienia Claude Code → Zainstaluj w Claude Code**. Aplikacja dopisze dwa krótkie hooki do `%USERPROFILE%\.claude\settings.json`; pozostałe ustawienia zostają nietknięte, a przy pierwszej zmianie powstaje kopia zapasowa. Otwarte sesje Claude Code uruchom ponownie.
+
+## Zużycie zasobów
+
+Jeden proces, który przez większość czasu śpi. Dane są pobierane tylko tuż przed pokazaniem danego ekranu, a obrazek jest wysyłany na SmallTV tylko wtedy, gdy się zmienił. Ekrany niezmienione są tylko przełączane, bez zapisywania pamięci urządzenia.
+
+## Prywatność
+
+- Ustawienia, log i pamięć podręczna są w `%APPDATA%\SmallTV Dashboard`. Plik `config.json` zawiera Twoje klucze – nie udostępniaj go.
+- Token Claude trafia wyłącznie do serwerów Anthropic, klucz Steam wyłącznie do Steama, token GitHub wyłącznie do GitHuba. Dane o komputerze i muzyce nie opuszczają komputera. Na SmallTV trafiają tylko gotowe obrazki.
+- Lokalny serwer powiadomień nasłuchuje wyłącznie na `127.0.0.1` (niedostępny z sieci).
+
+## Rozwiązywanie problemów
+
+| Problem | Co zrobić |
+|---|---|
+| Czerwona kropka, „Nie znaleziono ekranu” | Sprawdź, czy ekran i komputer są w tym samym Wi‑Fi (nie w sieci dla gości), wyłącz VPN, kliknij „Znajdź automatycznie”. Adres znajdziesz też w panelu routera. |
+| Ekran pokazuje zegar zamiast obrazków | Przełącz SmallTV na album zdjęć przyciskiem na obudowie. W panelu www ekranu wyłącz autoodtwarzanie albumu. |
+| Claude: „Brak logowania” / „Sesja wygasła” | Uruchom `claude` i zaloguj się ponownie. |
+| Steam: „Profil prywatny” | Ustaw „Szczegóły gier: Publiczne”. |
+| Brak temperatury CPU | Uruchom LibreHardwareMonitor z włączonym Remote Web Server. |
+| Coś innego | Ikona przy zegarze → *Otwórz folder z logami* → plik `app.log`. |
+
+## Ograniczenia
+
+- Ekran odświeża się tylko wtedy, gdy komputer jest włączony.
+- Fabryczny firmware SmallTV wyświetla tylko obrazki zapisane w pamięci urządzenia, więc dane nie są w czasie rzeczywistym (odświeżenie przy każdym pokazaniu ekranu).
+- Dane o limitach Claude pochodzą z nieudokumentowanego endpointu, z którego korzysta `/usage` w Claude Code. Anthropic może go zmienić.
+- Komunikacja z SmallTV opiera się na nieoficjalnie opisanym HTTP API fabrycznego firmware'u.
+
+---
+
+## Dla programistów
+
+```bash
+pip install -r requirements.txt
+python run.py                  # aplikacja
+python run.py --demo podglady  # wszystkie ekrany jako PNG
+python run.py --selftest       # autotest
+python tests/test_app.py       # testy (bez sprzętu i internetu - serwisy są udawane)
+```
+
+Struktura:
+
+- `smalltv/core.py` – rysowanie 240×240, klient SmallTV, wyszukiwanie w sieci, klasa bazowa `Screen`
+- `smalltv/screens/*.py` – ekrany; nowy ekran to klasa z `update()`, `render()`, `FIELDS` (pola w ustawieniach) dopisana do `screens/__init__.py`
+- `smalltv/engine.py` – wątek rotacji i wysyłki
+- `smalltv/ui.py` (tkinter), `tray.py` (pystray), `server.py` (hooki, jedna kopia), `autostart.py`
+- `packaging/` – instalator Inno Setup i skrypt CI; `.github/workflows/build.yml` buduje `.exe` i instalator na Windows, a po tagu `v*` publikuje wydanie
+
+Font Inter: licencja SIL OFL 1.1 (`smalltv/assets/fonts/OFL.txt`).

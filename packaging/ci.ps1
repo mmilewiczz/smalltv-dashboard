@@ -1,86 +1,89 @@
-# Budowanie i testy na Windows (GitHub Actions). Log trafia do ci-log.txt.
+# Budowanie i testy na Windows (GitHub Actions). Pełne wyjście trafia do ci-log.txt.
 $ErrorActionPreference = "Stop"
-Start-Transcript -Path ci-log.txt -Force | Out-Null
+$env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
+$Log = Join-Path $PWD "ci-log.txt"
+Set-Content -Path $Log -Value "CI $(Get-Date -Format s)" -Encoding utf8
 
-function Run([string]$name, [scriptblock]$block) {
-    Write-Host "`n=== $name ==="
+function Say([string]$t) { Write-Host $t; Add-Content -Path $Log -Value $t -Encoding utf8 }
+
+function Native([string]$name, [scriptblock]$block) {
+    Say "`n=== $name ==="
     $global:LASTEXITCODE = 0
-    & $block
-    if ($LASTEXITCODE -ne 0) { throw "$name - kod wyjścia $LASTEXITCODE" }
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $out = & $block 2>&1 | ForEach-Object { "$_" }
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    foreach ($line in $out) { Say $line }
+    if ($code -ne 0) { throw "$name - kod wyjścia $code" }
 }
 
 function SelfTest([string]$exe, [string]$report) {
+    Say "`n=== Autotest: $exe ==="
     if (Test-Path $report) { Remove-Item $report }
     $p = Start-Process -FilePath $exe -ArgumentList "--selftest", "`"$report`"" -Wait -PassThru
-    if (Test-Path $report) { Get-Content $report -Encoding UTF8 | Write-Host } else { Write-Host "(brak raportu)" }
-    if ($p.ExitCode -ne 0) { throw "selftest $exe - kod $($p.ExitCode)" }
+    if (Test-Path $report) { Get-Content $report -Encoding UTF8 | ForEach-Object { Say $_ } } else { Say "(brak raportu)" }
+    if ($p.ExitCode -ne 0) { throw "autotest $exe - kod $($p.ExitCode)" }
 }
 
 try {
-    Run "Python" { python --version }
-    Run "Zależności" {
-        python -m pip install --upgrade pip --quiet
-        python -m pip install -r requirements.txt "pyinstaller>=6.6" --quiet
+    Native "Python" { python --version }
+    Native "Zależności" {
+        python -m pip install --upgrade pip --quiet --disable-pip-version-check
+        python -m pip install -r requirements.txt "pyinstaller>=6.6" --quiet --disable-pip-version-check
     }
     $ver = (python -c "import smalltv; print(smalltv.__version__)").Trim()
-    Write-Host "Wersja: $ver"
+    Say "Wersja: $ver"
 
-    Run "Testy" { python tests/test_app.py }
-    Run "Autotest ze źródeł" {
-        python run.py --selftest selftest-src.txt
-        $c = $LASTEXITCODE
-        Get-Content selftest-src.txt -Encoding UTF8 | Write-Host
-        $global:LASTEXITCODE = $c
-    }
+    Native "Testy" { python tests/test_app.py }
+    Native "Autotest ze źródeł" { python run.py --selftest selftest-src.txt }
 
-    Run "PyInstaller" {
+    Native "PyInstaller" {
         python -m PyInstaller --noconfirm --clean --windowed --name SmallTVDashboard `
             --icon packaging/icon.ico `
             --add-data "smalltv/assets;smalltv/assets" `
             --hidden-import pystray._win32 `
             --collect-all winrt `
             --collect-data tzdata `
+            --log-level WARN `
             run.py
     }
-    $exe = "dist\SmallTVDashboard\SmallTVDashboard.exe"
-    Write-Host "Rozmiar: $([math]::Round((Get-ChildItem dist\SmallTVDashboard -Recurse | Measure-Object Length -Sum).Sum / 1MB, 1)) MB"
-    SelfTest (Resolve-Path $exe) "$PWD\selftest-exe.txt"
+    $exe = Resolve-Path "dist\SmallTVDashboard\SmallTVDashboard.exe"
+    $size = (Get-ChildItem dist\SmallTVDashboard -Recurse | Measure-Object Length -Sum).Sum / 1MB
+    Say ("Rozmiar aplikacji: {0:N1} MB" -f $size)
+    SelfTest $exe "$PWD\selftest-exe.txt"
 
-    Run "Paczka przenośna" {
+    Native "Paczka przenośna" {
         Compress-Archive -Path dist\SmallTVDashboard -DestinationPath "dist\SmallTV-Dashboard-portable-$ver.zip" -Force
     }
 
     $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-    if (-not (Test-Path $iscc)) {
-        Run "Instalacja Inno Setup" { choco install innosetup -y --no-progress | Out-Null }
-    }
-    Run "Instalator" { & $iscc "/DAppVersion=$ver" packaging\installer.iss }
-    $setup = "dist\SmallTV-Dashboard-Setup-$ver.exe"
+    if (-not (Test-Path $iscc)) { Native "Instalacja Inno Setup" { choco install innosetup -y --no-progress } }
+    Native "Instalator" { & $iscc "/Q" "/DAppVersion=$ver" packaging\installer.iss }
+    $setup = Resolve-Path "dist\SmallTV-Dashboard-Setup-$ver.exe"
 
-    Run "Test instalatora" {
-        $p = Start-Process -FilePath (Resolve-Path $setup) -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=autostart" -Wait -PassThru
-        if ($p.ExitCode -ne 0) { throw "instalator - kod $($p.ExitCode)" }
-        $installed = "$env:LOCALAPPDATA\Programs\SmallTV Dashboard\SmallTVDashboard.exe"
-        if (-not (Test-Path $installed)) { throw "brak zainstalowanego pliku $installed" }
-        $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run").SmallTVDashboard
-        Write-Host "Autostart: $run"
-        if (-not $run) { throw "instalator nie dodał autostartu" }
-        SelfTest $installed "$PWD\selftest-installed.txt"
-        $un = "$env:LOCALAPPDATA\Programs\SmallTV Dashboard\unins000.exe"
-        $p = Start-Process -FilePath $un -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait -PassThru
-        Start-Sleep -Seconds 3
-        $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).SmallTVDashboard
-        if ($run) { throw "deinstalator nie usunął autostartu" }
-        Write-Host "Instalacja i deinstalacja OK"
-        $global:LASTEXITCODE = 0
-    }
-    Get-ChildItem dist -File | ForEach-Object { Write-Host "Plik: $($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)" }
-    Write-Host "`nWSZYSTKO OK"
+    Say "`n=== Test instalatora ==="
+    $p = Start-Process -FilePath $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=autostart" -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "instalator - kod $($p.ExitCode)" }
+    $installed = "$env:LOCALAPPDATA\Programs\SmallTV Dashboard\SmallTVDashboard.exe"
+    if (-not (Test-Path $installed)) { throw "brak zainstalowanego pliku $installed" }
+    $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run").SmallTVDashboard
+    Say "Autostart po instalacji: $run"
+    if (-not $run) { throw "instalator nie dodał autostartu" }
+    SelfTest $installed "$PWD\selftest-installed.txt"
+    $un = "$env:LOCALAPPDATA\Programs\SmallTV Dashboard\unins000.exe"
+    Start-Process -FilePath $un -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait | Out-Null
+    Start-Sleep -Seconds 3
+    $run = (Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -ErrorAction SilentlyContinue).SmallTVDashboard
+    if ($run) { throw "deinstalator nie usunął autostartu" }
+    Say "Instalacja i deinstalacja OK"
+
+    Get-ChildItem dist -File | ForEach-Object { Say ("Plik: {0} ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+    Say "`nWSZYSTKO OK"
 }
 catch {
-    Write-Host "`nBŁĄD: $_"
-    Write-Host $_.ScriptStackTrace
-    Stop-Transcript | Out-Null
+    Say "`nBŁĄD: $_"
+    Say "$($_.ScriptStackTrace)"
     exit 1
 }
-Stop-Transcript | Out-Null
