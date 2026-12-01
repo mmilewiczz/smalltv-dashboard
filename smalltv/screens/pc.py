@@ -198,6 +198,7 @@ class PcCollector:
         self._smi_off_until = 0.0
         self._lhm_off_until = 0.0
         self.lhm_ok = False
+        self._primed = False
         if psutil:
             psutil.cpu_percent(None)  # pierwszy pomiar startuje licznik
 
@@ -234,7 +235,9 @@ class PcCollector:
         st = PcStats(disk_label=self._disk_label())
         if psutil:
             st.sources.append("psutil")
-            st.cpu_pct = float(psutil.cpu_percent(None))
+            # pierwszy odczyt tuż po starcie byłby pusty - zmierz krótko
+            st.cpu_pct = float(psutil.cpu_percent(None if self._primed else 0.5))
+            self._primed = True
             vm = psutil.virtual_memory()
             st.ram_used, st.ram_total = (vm.total - vm.available) / GB, vm.total / GB
             try:

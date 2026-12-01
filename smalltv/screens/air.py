@@ -102,8 +102,8 @@ def render_air(d: Optional[AirData], err: Optional[ScreenError], now: Optional[d
     c.line(14, 163, 226, 163, FAINT, width=1)
     for i, (name, v, norm) in enumerate((("PM2.5", d.pm25, NORM_PM25), ("PM10", d.pm10, NORM_PM10))):
         pct = None if v is None else 100 * v / norm
-        draw_bar_row(c, 183 + i * 20, name, pct, "—" if v is None else f"{v:.0f} µg", bar_x1=72,
-                     color=pm_color(pct))
+        draw_bar_row(c, 183 + i * 20, name, pct, "—" if v is None else f"{v:.0f}", detail="µg/m³",
+                     bar_x1=112, color=pm_color(pct))
     if err:
         msg, col2 = footer_for(d.fetched_at, err, now, timedelta(hours=3))
         draw_status(c, msg, col2)

@@ -81,7 +81,7 @@ class SettingsWindow:
 
         self.win = tk.Toplevel(app.root)
         self.win.title(f"{APP_NAME} - ustawienia")
-        self.win.geometry("940x660")
+        self.win.geometry("960x700")
         self.win.minsize(820, 560)
         try:
             self._icon = ImageTk.PhotoImage(icon_image("ok", 64))
@@ -128,7 +128,8 @@ class SettingsWindow:
         elif f.kind == "lines":
             ttk.Label(parent, text=f.label).grid(row=row, column=0, columnspan=3, sticky="w", pady=(6, 2))
             row += 1
-            txt = tk.Text(parent, height=5, width=64, wrap="none", relief="solid", borderwidth=1)
+            txt = tk.Text(parent, height=5, width=64, wrap="none", relief="solid", borderwidth=1,
+                          font="TkTextFont", padx=4, pady=3)
             txt.insert("1.0", "\n".join(val or []))
             txt.grid(row=row, column=0, columnspan=3, sticky="we")
             w = txt
@@ -300,7 +301,7 @@ class SettingsWindow:
         img = ImageTk.PhotoImage(message_image("Podgląd", "Kliknij „Odśwież podgląd”"))
         holder.configure(image=img)
         info = tk.StringVar(value="")
-        self.previews[cls.KEY] = {"label": holder, "img": img, "info": info, "busy": False}
+        self.previews[cls.KEY] = {"label": holder, "img": img, "info": info, "busy": False, "shown": False}
         ttk.Button(right, text="Odśwież podgląd", command=lambda k=cls.KEY: self.preview(k)).pack(fill="x",
                                                                                                 pady=(8, 0))
         ttk.Button(right, text="Pokaż teraz na SmallTV", command=lambda k=cls.KEY: self.show_now(k)).pack(
@@ -519,10 +520,17 @@ class SettingsWindow:
     # ------------------------------------------------------------------ okno
     def _tab_changed(self, _e=None):
         try:
-            if self.nb.index(self.nb.select()) == 0:
-                self._build_order_rows()
+            idx = self.nb.index(self.nb.select())
         except tk.TclError:
-            pass
+            return
+        if idx == 0:
+            self._build_order_rows()
+        elif 1 <= idx <= len(SCREEN_CLASSES):
+            key = SCREEN_CLASSES[idx - 1].KEY
+            pv = self.previews.get(key)
+            if pv and not pv["shown"]:  # pierwszy podgląd sam, przy wejściu w zakładkę
+                pv["shown"] = True
+                self.preview(key)
 
     def _poll_status(self):
         if not self.alive():
