@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
 
+from .. import i18n
+from ..i18n import _
 from ..core import (DIM, FAINT, FG, Canvas, Field, Screen, ScreenError, draw_bar_row, draw_gauge, draw_header,
                     draw_message, draw_status, footer_for, http_json, log, utcnow)
 
@@ -32,11 +34,11 @@ NORM_PM25, NORM_PM10 = 25.0, 50.0  # dobowe poziomy odniesienia (µg/m³)
 
 def band(aqi: Optional[float]):
     if aqi is None:
-        return "brak danych", DIM
+        return _("brak danych"), DIM
     for limit, label, col in BANDS:
         if aqi < limit:
-            return label, col
-    return BANDS[-1][1], BANDS[-1][2]
+            return _(label), col
+    return _(BANDS[-1][1]), BANDS[-1][2]
 
 
 def pm_color(pct: Optional[float]):
@@ -60,10 +62,10 @@ class AirData:
 
 
 def geocode(city: str) -> Tuple[float, float, str]:
-    q = urllib.parse.urlencode({"name": city, "count": 1, "language": "pl", "format": "json"})
+    q = urllib.parse.urlencode({"name": city, "count": 1, "language": i18n.get_language(), "format": "json"})
     res = (http_json(f"{GEO}?{q}", timeout=15).get("results") or [])
     if not res:
-        raise ScreenError("Nie znaleziono miejscowości", f"Sprawdź nazwę: {city}")
+        raise ScreenError(_("Nie znaleziono miejscowości"), _("Sprawdź nazwę: {city}", city=city))
     r = res[0]
     return float(r["latitude"]), float(r["longitude"]), r.get("name") or city
 
@@ -91,13 +93,13 @@ def render_air(d: Optional[AirData], err: Optional[ScreenError], now: Optional[d
     now = now or utcnow()
     c = Canvas()
     if d is None:
-        draw_header(c, "POWIETRZE", ACCENT)
-        e = err or ScreenError("Łączenie…", "")
+        draw_header(c, _("POWIETRZE"), ACCENT)
+        e = err or ScreenError(_("Łączenie…"), "")
         draw_message(c, e.title, e.hint, is_error=bool(err))
         return c.finish()
-    draw_header(c, "POWIETRZE", ACCENT, d.place[:12] if d.place else None)
+    draw_header(c, _("POWIETRZE"), ACCENT, d.place[:12] if d.place else None)
     label, col = band(d.aqi)
-    draw_gauge(c, 120, 100, 44, 10, round(d.aqi) if d.aqi is not None else None, "INDEKS JAKOŚCI", label,
+    draw_gauge(c, 120, 100, 44, 10, round(d.aqi) if d.aqi is not None else None, _("INDEKS JAKOŚCI"), label,
                bottom_color=col, color=col, unit="")
     c.line(14, 163, 226, 163, FAINT, width=1)
     for i, (name, v, norm) in enumerate((("PM2.5", d.pm25, NORM_PM25), ("PM10", d.pm10, NORM_PM10))):
@@ -108,11 +110,12 @@ def render_air(d: Optional[AirData], err: Optional[ScreenError], now: Optional[d
         msg, col2 = footer_for(d.fetched_at, err, now, timedelta(hours=3))
         draw_status(c, msg, col2)
     else:
-        vals = [v for _, v in d.forecast if v is not None]
+        vals = [v for _ts, v in d.forecast if v is not None]
         if vals:
             worst = max(vals)
             t = max((ts for ts, v in d.forecast if v == worst))
-            draw_status(c, f"w ciągu 12 h: {band(worst)[0]} (max ok. {t.astimezone():%H}:00)", DIM)
+            draw_status(c, _("w ciągu 12 h: {label} (max ok. {h}:00)", label=band(worst)[0], h=f"{t.astimezone():%H}"),
+                        DIM)
     return c.finish()
 
 
@@ -154,11 +157,11 @@ class AirScreen(Screen):
             self.error = e
             log.warning("Powietrze: %s", e)
         except urllib.error.HTTPError as e:
-            self.error = ScreenError(f"Błąd Open-Meteo {e.code}", "Spróbuję później")
+            self.error = ScreenError(_("Błąd Open-Meteo {code}", code=e.code), _("Spróbuję później"))
         except (urllib.error.URLError, socket.timeout, OSError) as e:
-            self.error = ScreenError("Brak internetu", str(getattr(e, "reason", e))[:60])
+            self.error = ScreenError(_("Brak internetu"), str(getattr(e, "reason", e))[:60])
         except Exception as e:  # noqa: BLE001
-            self.error = ScreenError("Błąd", str(e)[:60])
+            self.error = ScreenError(_("Błąd"), str(e)[:60])
             log.exception("Powietrze")
         if self.error and not self.data:
             wait = 300
@@ -169,9 +172,9 @@ class AirScreen(Screen):
 
     def summary(self) -> str:
         if not self.data:
-            return f"brak danych ({self.error})" if self.error else "brak danych"
+            return _("brak danych ({err})", err=self.error) if self.error else _("brak danych")
         d = self.data
-        return f"{d.place}: indeks {d.aqi} ({band(d.aqi)[0]}), PM2.5 {d.pm25}, PM10 {d.pm10}"
+        return f"{d.place}: " + _("indeks {a} ({b})", a=d.aqi, b=band(d.aqi)[0]) + f", PM2.5 {d.pm25}, PM10 {d.pm10}"
 
     def demo_states(self, now: datetime) -> dict:
         fc = [(now + timedelta(hours=h), 30 + h * 4) for h in range(1, 12)]

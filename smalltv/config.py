@@ -22,7 +22,22 @@ GENERAL_DEFAULTS = {
     "order": [cls.KEY for cls in SCREEN_CLASSES],
     "enabled": {cls.KEY: cls.DEFAULT_ENABLED for cls in SCREEN_CLASSES},
     "first_run_done": False,
+    "language": "auto",         # auto | pl | en | zh
+    "ui_theme": "system",       # system | light | dark (okno ustawień)
 }
+
+# domyślne newsy zależnie od języka przy pierwszym uruchomieniu
+DEFAULT_FEEDS = {
+    "pl": ["Polsat News | https://www.polsatnews.pl/rss/wszystkie.xml"],
+    "en": ["BBC News | https://feeds.bbci.co.uk/news/rss.xml"],
+    "zh": ["BBC 中文 | https://feeds.bbci.co.uk/zhongwen/simp/rss.xml"],
+}
+
+
+def first_run_defaults(lang: str) -> dict:
+    cfg = defaults()
+    cfg["news"]["feeds"] = list(DEFAULT_FEEDS.get(lang, DEFAULT_FEEDS["en"]))
+    return cfg
 
 
 def defaults() -> dict:
@@ -54,7 +69,10 @@ def load(path: Optional[Path] = None) -> dict:
     if path.is_file():
         try:
             with open(path, "r", encoding="utf-8") as f:
-                return merge(defaults(), json.load(f))
+                user = json.load(f)
+            if isinstance(user, dict) and "language" not in user:
+                user["language"] = "pl"  # ustawienia z wersji 1.0 (była tylko po polsku) - zostaje polski
+            return merge(defaults(), user)
         except (OSError, ValueError) as e:
             log.error("Nie mogę odczytać %s (%s) - używam domyślnych ustawień", path, e)
             try:

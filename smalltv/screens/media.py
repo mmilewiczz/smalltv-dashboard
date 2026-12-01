@@ -16,6 +16,8 @@ from typing import Optional
 
 from PIL import Image
 
+from .. import i18n
+from ..i18n import _
 from ..core import (DIM, FAINT, FG, OK, Canvas, Field, Screen, ScreenError, draw_header, draw_message, draw_status,
                     ellipsize, log, utcnow)
 
@@ -68,7 +70,7 @@ def app_label(app_id: str) -> str:
     a = (app_id or "").lower()
     for key, label in (("spotify", "SPOTIFY"), ("chrome", "CHROME"), ("msedge", "EDGE"), ("firefox", "FIREFOX"),
                        ("opera", "OPERA"), ("brave", "BRAVE"), ("vlc", "VLC"), ("tidal", "TIDAL"),
-                       ("deezer", "DEEZER"), ("zunemusic", "MEDIA PLAYER"), ("music", "MUZYKA")):
+                       ("deezer", "DEEZER"), ("zunemusic", "MEDIA PLAYER"), ("music", _("MUZYKA"))):
         if key in a:
             return label
     base = a.split("!")[-1].split("\\")[-1].split(".")[0]
@@ -162,11 +164,11 @@ def _note(c: Canvas, x1, y1, x2, y2):
 def render_media(np_: Optional[NowPlaying], err: Optional[ScreenError] = None, now: Optional[datetime] = None):
     c = Canvas()
     if np_ is None or not np_.title:
-        draw_header(c, "TERAZ GRA", ACCENT)
-        e = err or ScreenError("Nic nie gra", "Włącz muzykę w Spotify, przeglądarce albo innym odtwarzaczu")
+        draw_header(c, _("TERAZ GRA"), ACCENT)
+        e = err or ScreenError(_("Nic nie gra"), _("Włącz muzykę w Spotify, przeglądarce albo innym odtwarzaczu"))
         draw_message(c, e.title, e.hint, is_error=bool(err))
         return c.finish()
-    draw_header(c, "TERAZ GRA", ACCENT, np_.app or None)
+    draw_header(c, _("TERAZ GRA"), ACCENT, np_.app or None)
     x1, y1, x2, y2 = 66, 38, 174, 146
     if np_.cover is not None:
         c.paste_rounded(np_.cover, x1, y1, x2, y2, 10)
@@ -181,7 +183,7 @@ def render_media(np_: Optional[NowPlaying], err: Optional[ScreenError] = None, n
         c.rrect(14, 199, 14 + max(4, 212 * frac), 203, 2, fill=ACCENT if np_.playing else DIM)
         c.text(14, 216, fmt_time(np_.position), "medium", 9.5, DIM)
         c.text(226, 216, fmt_time(np_.duration), "medium", 9.5, DIM, anchor="rs")
-    draw_status(c, "odtwarzanie" if np_.playing else "pauza", OK if np_.playing else DIM)
+    draw_status(c, _("odtwarzanie") if np_.playing else _("pauza"), OK if np_.playing else DIM)
     return c.finish()
 
 
@@ -222,7 +224,7 @@ class MediaScreen(Screen):
         except Exception as e:  # noqa: BLE001
             log.debug("Muzyka: %s", e)
             self.np = None
-            self.error = ScreenError("Brak danych", "Nie udało się odczytać odtwarzacza")
+            self.error = ScreenError(_("Brak danych"), _("Nie udało się odczytać odtwarzacza"))
 
     def active(self) -> bool:
         if not self.np or not self.np.title:
@@ -234,18 +236,18 @@ class MediaScreen(Screen):
 
     def summary(self) -> str:
         if not WINRT:
-            return "niedostępne (tylko Windows)"
+            return _("niedostępne (tylko Windows)")
         if not self.np or not self.np.title:
-            return "nic nie gra"
-        return (f"{'gra' if self.np.playing else 'pauza'}: {self.np.artist} - {self.np.title} ({self.np.app})"
-                f"{', z okładką' if self.np.cover else ''}")
+            return _("nic nie gra")
+        return (f"{_('gra') if self.np.playing else _('pauza')}: {self.np.artist} - {self.np.title} ({self.np.app})"
+                + (", " + _("z okładką") if self.np.cover else ""))
 
     def demo_states(self, now: datetime) -> dict:
         cover = Image.new("RGB", (300, 300), (30, 60, 110))
         g = Image.linear_gradient("L").resize((300, 300)).rotate(35)
         cover = Image.composite(Image.new("RGB", (300, 300), (240, 120, 80)), cover, g)
-        a = NowPlaying("Nazwa utworu", "Wykonawca", "Album", "SPOTIFY", PLAYING, 83, 214, cover, now)
-        b = NowPlaying("Bardzo długi tytuł utworu, który się nie mieści", "Ktoś", "", "CHROME", PAUSED, 1500, 3725,
+        a = NowPlaying(_("Nazwa utworu"), _("Wykonawca"), "Album", "SPOTIFY", PLAYING, 83, 214, cover, now)
+        b = NowPlaying(_("Bardzo długi tytuł utworu, który się nie mieści"), _("Ktoś"), "", "CHROME", PAUSED, 1500, 3725,
                        None, now)
         return {"gra": render_media(a, None, now), "pauza": render_media(b, None, now),
                 "nic": render_media(None, None, now)}

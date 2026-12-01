@@ -9,8 +9,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, Iterator, List, Optional, Set, Tuple, Union
 
-from ..core import (DAYS_PL, DIM, FAINT, FG, MONTHS_PL, Canvas, Field, Screen, ScreenError, draw_header,
-                    draw_message, draw_status, ellipsize, http_bytes, log, plural_pl, utcnow, wrap)
+from .. import i18n
+from ..i18n import _
+from ..core import (DIM, FAINT, FG, Canvas, Field, Screen, ScreenError, draw_header, draw_message, draw_status,
+                    ellipsize, http_bytes, log, utcnow, wrap)
 
 try:
     from zoneinfo import ZoneInfo
@@ -308,7 +310,7 @@ def occurrences(events: List[Event], win_start: datetime, win_end: datetime) -> 
             if ev.cancelled:
                 continue
             s = as_dt(st)
-            out.append(Occurrence(ev.summary or "(bez tytułu)", ev.location, s, s + ev.length(), ev.all_day))
+            out.append(Occurrence(ev.summary or _("(bez tytułu)"), ev.location, s, s + ev.length(), ev.all_day))
     out.sort(key=lambda o: (o.start, not o.all_day))
     return out
 
@@ -319,19 +321,21 @@ def when_label(o: Occurrence, now: datetime) -> Tuple[str, str]:
     n = now.astimezone()
     days = (s.date() - n.date()).days
     if o.all_day:
-        day = "DZIŚ" if days <= 0 else "JUTRO" if days == 1 else f"{DAYS_PL[s.weekday()].upper()} {s.day}.{s.month:02d}"
-        return f"{day} · CAŁY DZIEŃ", ""
+        day = (_("DZIŚ") if days <= 0 else _("JUTRO") if days == 1
+               else f"{i18n.day_short(s.weekday()).upper()} {i18n.day_month(s)}")
+        return f"{day} · " + _("CAŁY DZIEŃ"), ""
     if s <= n < e:
-        return f"TERAZ · DO {e:%H:%M}", ""
+        return _("TERAZ · DO {t}", t=f"{e:%H:%M}"), ""
     mins = int((s - n).total_seconds() // 60)
-    count = f"za {mins} min" if mins < 60 else f"za {mins // 60} h {mins % 60} min" if mins < 24 * 60 else ""
+    count = (_("za {m} min", m=mins) if mins < 60 else _("za {h} h {m} min", h=mins // 60, m=mins % 60)
+             if mins < 24 * 60 else "")
     if days == 0:
-        return f"DZIŚ {s:%H:%M}", count
+        return f"{_('DZIŚ')} {s:%H:%M}", count
     if days == 1:
-        return f"JUTRO {s:%H:%M}", count
+        return f"{_('JUTRO')} {s:%H:%M}", count
     if days < 7:
-        return f"{DAYS_PL[s.weekday()].upper()} {s:%H:%M}", ""
-    return f"{s.day}.{s.month:02d} {s:%H:%M}", ""
+        return f"{i18n.day_short(s.weekday()).upper()} {s:%H:%M}", ""
+    return f"{i18n.day_month(s)} {s:%H:%M}", ""
 
 
 def render_calendar(occ: List[Occurrence], err: Optional[ScreenError], now: Optional[datetime] = None,
@@ -339,10 +343,10 @@ def render_calendar(occ: List[Occurrence], err: Optional[ScreenError], now: Opti
     now = now or utcnow()
     n = now.astimezone()
     c = Canvas()
-    draw_header(c, "KALENDARZ", ACCENT, f"{DAYS_PL[n.weekday()]} {n.day} {MONTHS_PL[n.month - 1]}")
+    draw_header(c, _("KALENDARZ"), ACCENT, i18n.weekday_date(n))
     upcoming = [o for o in occ if o.end > now]
     if not upcoming:
-        e = err or ScreenError("Wolne!", f"Brak wydarzeń w najbliższych {days_ahead} dniach")
+        e = err or ScreenError(_("Wolne!"), _("Brak wydarzeń w najbliższych {n} dniach", n=days_ahead))
         draw_message(c, e.title, e.hint, is_error=bool(err))
         return c.finish()
     first = upcoming[0]
@@ -366,12 +370,12 @@ def render_calendar(occ: List[Occurrence], err: Optional[ScreenError], now: Opti
     y = max(y, 128)
     c.line(14, y - 6, 226, y - 6, FAINT, width=1)
     for o in upcoming[1:3]:
-        lab, _ = when_label(o, now)
+        lab, _cnt = when_label(o, now)
         c.text(14, y + 10, lab, "semibold", 9, ACCENT, tracking=1.0)
         c.text(14, y + 27, ellipsize(o.summary, "medium", 12.5, 212), "medium", 12.5, FG)
         y += 40
     in_week = [o for o in upcoming if o.start <= now + timedelta(days=7)]
-    msg = plural_pl(len(in_week), "wydarzenie", "wydarzenia", "wydarzeń") + " w 7 dni"
+    msg = _("{events} w 7 dni", events=i18n.plural(len(in_week), "events"))
     draw_status(c, msg if not err else f"{err.title.lower()}", DIM)
     return c.finish()
 
@@ -422,7 +426,7 @@ class CalendarScreen(Screen):
         if events or not errors:
             self.events, self.loaded, self.error = events, True, None
         else:
-            self.error = ScreenError("Brak połączenia z kalendarzem", "Sprawdź link iCal w ustawieniach")
+            self.error = ScreenError(_("Brak połączenia z kalendarzem"), _("Sprawdź link iCal w ustawieniach"))
         self.next_fetch = time.time() + 60 * max(5, int(self.cfg.get("update_minutes") or 15))
 
     def occurrences(self, now: datetime) -> List[Occurrence]:
@@ -435,15 +439,16 @@ class CalendarScreen(Screen):
     def summary(self) -> str:
         occ = [o for o in self.occurrences(utcnow()) if o.end > utcnow()]
         if not occ:
-            return f"brak wydarzeń ({self.error})" if self.error else "brak wydarzeń"
-        return f"{len(occ)} wydarzeń, najbliższe: {when_label(occ[0], utcnow())[0]} {occ[0].summary}"
+            return _("brak wydarzeń ({err})", err=self.error) if self.error else _("brak wydarzeń")
+        return _("{n} wydarzeń, najbliższe: {when} {title}", n=len(occ), when=when_label(occ[0], utcnow())[0],
+                 title=occ[0].summary)
 
     def demo_states(self, now: datetime) -> dict:
         n = now.astimezone().replace(second=0, microsecond=0)
-        occ = [Occurrence("Seminarium dyplomowe", "s. 204, budynek C", n + timedelta(hours=2, minutes=15),
+        occ = [Occurrence(_("Seminarium dyplomowe"), _("s. 204, budynek C"), n + timedelta(hours=2, minutes=15),
                           n + timedelta(hours=3, minutes=45), False),
-               Occurrence("Konsultacje z promotorem", "", n + timedelta(days=1, hours=1),
+               Occurrence(_("Konsultacje z promotorem"), "", n + timedelta(days=1, hours=1),
                           n + timedelta(days=1, hours=2), False),
-               Occurrence("Oddanie rozdziału 3", "", (n + timedelta(days=3)).replace(hour=0, minute=0),
+               Occurrence(_("Oddanie rozdziału 3"), "", (n + timedelta(days=3)).replace(hour=0, minute=0),
                           (n + timedelta(days=4)).replace(hour=0, minute=0), True)]
         return {"plan": render_calendar(occ, None, now), "pusto": render_calendar([], None, now)}

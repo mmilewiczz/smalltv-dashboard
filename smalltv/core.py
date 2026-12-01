@@ -7,6 +7,7 @@ import io
 import json
 import logging
 import math
+import re
 import socket
 import urllib.error
 import urllib.parse
@@ -25,6 +26,8 @@ except ImportError:  # pragma: no cover
     sys.exit(2)
 
 from . import __version__
+from . import i18n
+from .i18n import _
 
 ASSET_DIR = Path(__file__).resolve().parent / "assets"
 log = logging.getLogger("smalltv")
@@ -69,16 +72,33 @@ _FONT_FILES = {
     "medium": ["fonts/Inter-Medium.otf", "C:/Windows/Fonts/segoeui.ttf",
                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/Library/Fonts/Arial.ttf"],
 }
+# fonty z chińskimi znakami (Inter ich nie ma): (plik, indeks w .ttc)
+_CJK_FILES = {
+    "bold": [("C:/Windows/Fonts/msyhbd.ttc", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 2),
+             ("/System/Library/Fonts/PingFang.ttc", 0)],
+    "semibold": [("C:/Windows/Fonts/msyhbd.ttc", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Medium.ttc", 2),
+                 ("/System/Library/Fonts/PingFang.ttc", 0)],
+    "medium": [("C:/Windows/Fonts/msyh.ttc", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 2),
+               ("/System/Library/Fonts/PingFang.ttc", 0)],
+}
 _font_cache: dict = {}
 
 
-def font(weight: str, size: float):
-    key = (weight, size)
+def font(weight: str, size: float, cjk: bool = False):
+    key = (weight, size, cjk)
     if key in _font_cache:
         return _font_cache[key]
     px = max(1, int(round(size * S)))
     f = None
-    for cand in _FONT_FILES[weight]:
+    if cjk:
+        for path, idx in _CJK_FILES[weight]:
+            if Path(path).is_file():
+                try:
+                    f = ImageFont.truetype(path, px, index=idx)
+                    break
+                except OSError:
+                    continue
+    for cand in ([] if f else _FONT_FILES[weight]):
         p = Path(cand)
         if not p.is_absolute():
             p = ASSET_DIR / p
@@ -113,7 +133,7 @@ class Canvas:
         self.d = ImageDraw.Draw(self.img)
 
     def text(self, x, y, s, weight, size, fill, anchor="ls", tracking=0.0):
-        f = font(weight, size)
+        f = font(weight, size, i18n.is_cjk(s))
         if not tracking:
             self.d.text((x * S, y * S), s, font=f, fill=fill, anchor=anchor)
             return
@@ -129,7 +149,7 @@ class Canvas:
 
     @staticmethod
     def text_width(s, weight, size, tracking=0.0) -> float:
-        f = font(weight, size)
+        f = font(weight, size, i18n.is_cjk(s))
         if not tracking:
             return f.getlength(s) / S
         return (sum(f.getlength(ch) for ch in s) + tracking * S * max(0, len(s) - 1)) / S
@@ -178,6 +198,21 @@ def cover_fit(img: Image.Image, w: int, h: int) -> Image.Image:
 
 
 def wrap(text: str, weight: str, size: float, max_w: float) -> List[str]:
+    if i18n.is_cjk(text):  # chiński nie ma spacji - łamiemy po znakach, ale liczb i słów łacińskich nie dzielimy
+        lines, cur = [], ""
+        for tok in re.findall(r"[0-9A-Za-z.,:%/+\-]+|\s+|.", text):
+            if tok.isspace() and not cur:
+                continue
+            if Canvas.text_width(cur + tok, weight, size) <= max_w or not cur:
+                cur += tok
+            elif tok[0] in "，。！？、；：）》」』”" and len(tok) == 1:  # interpunkcja nie zaczyna wiersza
+                cur += tok
+            else:
+                lines.append(cur.rstrip())
+                cur = tok.strip()
+        if cur:
+            lines.append(cur)
+        return lines
     words, lines, cur = text.split(), [], ""
     for wd in words:
         trial = f"{cur} {wd}".strip()
@@ -200,11 +235,7 @@ def ellipsize(text: str, weight: str, size: float, max_w: float) -> str:
 
 
 def fmt_num(v: float, decimals: int = 1) -> str:
-    """Liczba po polsku: przecinek dziesiętny, spacja jako separator tysięcy."""
-    s = f"{v:,.{decimals}f}".replace(",", " ").replace(".", ",")
-    if decimals and s.endswith("," + "0" * decimals):
-        s = s[: -(decimals + 1)]
-    return s
+    return i18n.fmt_num(v, decimals)
 
 
 def draw_header(c: Canvas, title: str, accent, badge: Optional[str] = None, badge_color=DIM):
@@ -274,11 +305,11 @@ def footer_for(fetched_at: Optional[datetime], err: Optional[ScreenError], now: 
     else:
         stamp, stale = "", False
     if err and fetched_at:
-        return f"{err.title.lower()} · dane z {stamp}", (CRIT if stale else WARN)
+        return _("{err} · dane z {t}", err=err.title.lower(), t=stamp), (CRIT if stale else WARN)
     if stale:
-        return f"nieaktualne · dane z {stamp}", WARN
+        return _("nieaktualne · dane z {t}", t=stamp), WARN
     if fetched_at:
-        return f"akt. {stamp}", OK
+        return _("akt. {t}", t=stamp), OK
     return now.astimezone().strftime("%H:%M"), CRIT
 
 
@@ -355,7 +386,7 @@ class SmallTV:
         except urllib.error.HTTPError as e:
             return e.code, e.read().decode("utf-8", "replace")
         except (urllib.error.URLError, socket.timeout, OSError, http.client.HTTPException) as e:
-            raise DeviceError(f"Nie mogę połączyć się z {self.base}: {getattr(e, 'reason', e)}") from e
+            raise DeviceError(_("Nie mogę połączyć się z {addr}: {err}", addr=self.base, err=getattr(e, 'reason', e))) from e
 
     def detect(self) -> str:
         """Zwraca 'pro', 'ultra' albo 'unknown'."""
@@ -363,7 +394,7 @@ class SmallTV:
         if code == 200 and "PRO" in body.upper():
             return "pro"
         try:
-            code_pro, _ = self.get("/.sys/app.json")
+            code_pro, _u = self.get("/.sys/app.json")
             if code_pro == 200:
                 return "pro"
         except DeviceError:
@@ -408,11 +439,11 @@ class SmallTV:
                 # firmware potrafi zamknąć połączenie albo odpowiedzieć krzywo mimo udanego zapisu
                 log.debug("Nietypowa odpowiedź na upload (zwykle niegroźne): %r", e)
         except (ConnectionError, socket.timeout, OSError) as e:
-            raise DeviceError(f"Wysyłka obrazka nie powiodła się: {e}") from e
+            raise DeviceError(_("Wysyłka obrazka nie powiodła się: {err}", err=e)) from e
         finally:
             conn.close()
         if status is not None and status >= 500:
-            raise DeviceError(f"Urządzenie zwróciło HTTP {status} przy wysyłce")
+            raise DeviceError(_("Urządzenie zwróciło HTTP {code} przy wysyłce", code=status))
         listing = self.list_images()
         if listing is not None and listing.strip() and name not in listing:
             # nie blokujemy - format listy plików bywa różny w wersjach firmware
@@ -420,9 +451,9 @@ class SmallTV:
                         name)
 
     def show(self, name: str):
-        code, _ = self.get(f"/set?img={self._q(name)}")
+        code, _u = self.get(f"/set?img={self._q(name)}")
         if code >= 400:
-            raise DeviceError(f"Urządzenie odrzuciło wybór obrazka (HTTP {code})")
+            raise DeviceError(_("Urządzenie odrzuciło wybór obrazka (HTTP {code})", code=code))
 
     def delete(self, name: str):
         try:
@@ -562,31 +593,10 @@ def utcnow() -> datetime:
 
 
 def ago_pl(t: Optional[datetime], now: Optional[datetime] = None) -> str:
-    """'przed chwilą', '5 min temu', '3 godz. temu', 'wczoraj', '12 lis'."""
-    if not t:
-        return ""
-    now = now or utcnow()
-    sec = (now - t).total_seconds()
-    if sec < 90:
-        return "przed chwilą"
-    if sec < 3600:
-        return f"{int(sec // 60)} min temu"
-    if sec < 6 * 3600 or t.astimezone().date() == now.astimezone().date():
-        return f"{int(sec // 3600)} godz. temu"
-    d = (now.astimezone().date() - t.astimezone().date()).days
-    if d == 1:
-        return "wczoraj"
-    if d < 7:
-        return f"{d} dni temu"
-    lt = t.astimezone()
-    return f"{lt.day} {MONTHS_PL[lt.month - 1]}"
+    return i18n.ago(t, now)
 
 
-MONTHS_PL = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"]
-DAYS_PL = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"]
-
-
-def plural_pl(n: int, one: str, few: str, many: str) -> str:
+def plural_pl(n: int, one: str, few: str, many: str) -> str:  # zgodność wstecz (tylko polski)
     if n == 1:
         return f"1 {one}"
     if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):

@@ -12,7 +12,9 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Dict, List, Optional
 
-from ..core import (CRIT, DIM, FAINT, FG, OK, WARN, Canvas, Field, Screen, ScreenError, ago_pl, draw_header,
+from .. import i18n
+from ..i18n import _
+from ..core import (CRIT, DIM, FAINT, FG, OK, WARN, Canvas, Field, Screen, ScreenError, draw_header,
                     draw_message, draw_status, ellipsize, footer_for, http_json, log, utcnow)
 
 ACCENT = (167, 139, 250)
@@ -54,15 +56,15 @@ class GitHubClient:
             return http_json(f"{API}{path}{q}", timeout=20, headers=headers)
         except urllib.error.HTTPError as e:
             if e.code == 404:
-                raise ScreenError("Nie znaleziono repo", "Sprawdź nazwę; prywatne repo wymaga tokenu", status=404)
+                raise ScreenError(_("Nie znaleziono repo"), _("Sprawdź nazwę; prywatne repo wymaga tokenu"), status=404)
             if e.code == 401:
-                raise ScreenError("Zły token GitHub", "Wygeneruj nowy token w ustawieniach GitHub", status=401)
+                raise ScreenError(_("Zły token GitHub"), _("Wygeneruj nowy token w ustawieniach GitHub"), status=401)
             if e.code in (403, 429):
-                raise ScreenError("GitHub: limit zapytań", "Dodaj token albo wydłuż odświeżanie", status=e.code,
+                raise ScreenError(_("GitHub: limit zapytań"), _("Dodaj token albo wydłuż odświeżanie"), status=e.code,
                                   retry_after=1800)
-            raise ScreenError(f"Błąd GitHub {e.code}", "Spróbuję ponownie później", status=e.code)
+            raise ScreenError(_("Błąd GitHub {code}", code=e.code), _("Spróbuję ponownie później"), status=e.code)
         except (urllib.error.URLError, socket.timeout, OSError) as e:
-            raise ScreenError("Brak internetu", str(getattr(e, "reason", e))[:60])
+            raise ScreenError(_("Brak internetu"), str(getattr(e, "reason", e))[:60])
 
 
 def fetch_stats(client: GitHubClient, repo: str) -> RepoStats:
@@ -101,7 +103,7 @@ def fetch_stats(client: GitHubClient, repo: str) -> RepoStats:
     return st
 
 
-CI_BADGE = {"ok": ("CI OK", OK), "fail": ("CI BŁĄD", CRIT), "running": ("CI W TOKU", WARN)}
+CI_BADGE = {"ok": ("CI OK", OK), "fail": ("CI BŁĄD", CRIT), "running": ("CI W TOKU", WARN)}  # tłumaczone przy rysowaniu
 
 
 def render_github(st: Optional[RepoStats], err: Optional[ScreenError], now: Optional[datetime] = None):
@@ -109,15 +111,15 @@ def render_github(st: Optional[RepoStats], err: Optional[ScreenError], now: Opti
     c = Canvas()
     if st is None:
         draw_header(c, "GITHUB", ACCENT)
-        e = err or ScreenError("Łączenie…", "")
+        e = err or ScreenError(_("Łączenie…"), "")
         draw_message(c, e.title, e.hint, is_error=bool(err))
         return c.finish()
     badge, col = CI_BADGE.get(st.ci or "", (None, DIM))
-    draw_header(c, "GITHUB", ACCENT, badge, badge_color=col)
+    draw_header(c, "GITHUB", ACCENT, _(badge) if badge else None, badge_color=col)
     c.text(14, 50, ellipsize(st.repo, "semibold", 12, 212), "semibold", 12, DIM)
     today = now.astimezone().date()
-    stats = [("DZIŚ", st.count(1, today)), ("7 DNI", st.count(7, today)),
-             ("ZGŁOSZENIA", st.open_issues if st.open_issues is not None else "—")]
+    stats = [(_("DZIŚ"), st.count(1, today)), (_("7 DNI"), st.count(7, today)),
+             (_("ZGŁOSZENIA"), st.open_issues if st.open_issues is not None else "—")]
     for i, (label, val) in enumerate(stats):
         x = 14 + i * 74
         c.text(x, 68, label, "semibold", 8.5, DIM, tracking=1.0)
@@ -132,7 +134,7 @@ def render_github(st: Optional[RepoStats], err: Optional[ScreenError], now: Opti
         h = 3 if v == 0 else max(5, hmax * v / top)
         c.rrect(x, base - h, x + bw, base, 2.5, fill=ACCENT if v else FAINT)
         if i in (0, 13) or (d.weekday() == 0 and 2 <= i <= 10):
-            c.text(x + bw / 2, base + 12, "dziś" if i == 13 else f"{d.day}.{d.month:02d}", "medium", 8, DIM,
+            c.text(x + bw / 2, base + 12, _("dziś") if i == 13 else i18n.day_month(d), "medium", 8, DIM,
                    anchor="ms")
     if st.last_message:
         c.text(14, 200, ellipsize(st.last_message, "medium", 11.5, 212), "medium", 11.5, FG)
@@ -140,7 +142,7 @@ def render_github(st: Optional[RepoStats], err: Optional[ScreenError], now: Opti
         msg, col = footer_for(st.fetched_at, err, now, timedelta(hours=2))
         draw_status(c, msg, col)
     elif st.last_when:
-        draw_status(c, f"ostatni commit {ago_pl(st.last_when, now)}", DIM)
+        draw_status(c, _("ostatni commit {ago}", ago=i18n.ago(st.last_when, now)), DIM)
     return c.finish()
 
 
@@ -184,7 +186,7 @@ class GitHubScreen(Screen):
             log.warning("GitHub: %s", e)
             wait = max(wait, e.retry_after or 0)
         except Exception as e:  # noqa: BLE001
-            self.error = ScreenError("Błąd GitHub", str(e)[:60])
+            self.error = ScreenError(_("Błąd GitHub"), str(e)[:60])
             log.exception("GitHub")
         self.next_fetch = time.time() + wait
 
@@ -193,16 +195,16 @@ class GitHubScreen(Screen):
 
     def summary(self) -> str:
         if not self.stats:
-            return f"brak danych ({self.error})" if self.error else "brak danych"
+            return _("brak danych ({err})", err=self.error) if self.error else _("brak danych")
         t = utcnow().astimezone().date()
-        return (f"{self.stats.repo}: dziś {self.stats.count(1, t)}, 7 dni {self.stats.count(7, t)}, "
-                f"zgłoszenia {self.stats.open_issues}, CI {self.stats.ci or '—'}")
+        return f"{self.stats.repo}: " + _("dziś {a}, 7 dni {b}, zgłoszenia {c}, CI {d}", a=self.stats.count(1, t),
+                                            b=self.stats.count(7, t), c=self.stats.open_issues, d=self.stats.ci or "—")
 
     def demo_states(self, now: datetime) -> dict:
         today = now.astimezone().date()
         pattern = [0, 2, 5, 1, 0, 0, 3, 7, 4, 0, 2, 6, 3, 4]
         st = RepoStats("twoj-login/twoja-gra", {today - timedelta(days=13 - i): v for i, v in enumerate(pattern)},
-                       3, "Dodaj AI piratów: abordaż i ucieczka łodzią", now - timedelta(hours=2), "ok", now)
+                       3, _("Dodaj AI piratów: abordaż i ucieczka łodzią"), now - timedelta(hours=2), "ok", now)
         st2 = RepoStats("twoj-login/smalltv-dashboard", {today: 9, today - timedelta(days=1): 4}, 0,
-                        "Napraw okładki Steam", now - timedelta(minutes=8), "fail", now)
+                        _("Napraw okładki Steam"), now - timedelta(minutes=8), "fail", now)
         return {"aktywnie": render_github(st, None, now), "ci-błąd": render_github(st2, None, now)}

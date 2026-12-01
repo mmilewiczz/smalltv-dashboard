@@ -16,8 +16,9 @@ import traceback
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from . import APP_NAME, __version__, autostart, config
+from . import APP_NAME, __version__, autostart, config, i18n, theme
 from .core import log
+from .i18n import _
 from .engine import Engine, Status
 from .paths import data_dir, is_frozen, log_path
 from .screens import BY_KEY
@@ -53,7 +54,12 @@ class App:
     def __init__(self, background: bool = False):
         self.background = background
         self.first_run = not config.exists()
-        self.cfg = config.load()
+        if self.first_run:
+            self.cfg = config.first_run_defaults(i18n.resolve("auto"))
+        else:
+            self.cfg = config.load()
+        i18n.set_language(self.cfg.get("language") or "auto")
+        self.palette = dict(theme.LIGHT, bg="#f0f0f0")
         self.q: "queue.Queue" = queue.Queue()
         self.root = None
         self.settings = None
@@ -113,11 +119,22 @@ class App:
     def apply(self, cfg: dict):
         cfg = copy.deepcopy(cfg)
         cfg["first_run_done"] = True
+        old_lang = i18n.get_language()
+        old_theme = self.cfg.get("ui_theme")
         self.cfg = cfg
         config.save(cfg)
+        i18n.set_language(cfg.get("language") or "auto")
+        if cfg.get("ui_theme") != old_theme:
+            self.apply_theme()
         if self.engine:
             self.engine.apply_config(cfg)
+        if i18n.get_language() != old_lang:
+            self.tray.relabel()
         self.tray.update(self.last_status.state, self.last_status.text)
+
+    def apply_theme(self):
+        if self.root is not None:
+            self.palette = theme.apply(self.root, self.cfg.get("ui_theme") or "system")
 
     def toggle_pause(self):
         cfg = copy.deepcopy(self.cfg)
@@ -139,17 +156,32 @@ class App:
         for key in self.cfg.get("order") or []:
             cls = BY_KEY.get(key)
             if cls and self.cfg.get("enabled", {}).get(key) and not cls.missing(self.cfg.get(key) or {}):
-                out.append((key, cls.NAME))
+                out.append((key, _(cls.NAME)))
         return out
 
-    def open_settings(self):
+    def open_settings(self, tab: int = 0):
         if self.settings and self.settings.alive():
             self.settings.win.deiconify()
             self.settings.win.lift()
             self.settings.win.focus_force()
             return
         from .ui import SettingsWindow
-        self.settings = SettingsWindow(self)
+        self.settings = SettingsWindow(self, tab)
+
+    def reopen_settings(self, tab: int = 0):
+        """Po zmianie języka/motywu: zamknij okno i zbuduj je od nowa na tej samej zakładce."""
+        if self.settings:
+            geo = None
+            try:
+                geo = self.settings.win.geometry()
+            except Exception:  # noqa: BLE001
+                pass
+            self.settings.close()
+            self.open_settings(tab)
+            if geo and self.settings:
+                self.settings.win.geometry(geo)
+        else:
+            self.open_settings(tab)
 
     def open_data_dir(self):
         p = str(data_dir())
@@ -197,6 +229,7 @@ class App:
         except tk.TclError:
             pass
 
+        self.apply_theme()
         if self.first_run:
             config.save(self.cfg)
 
@@ -206,7 +239,7 @@ class App:
         if not self.background or self.first_run or not tray_ok:
             self.open_settings()
         if tray_ok and self.first_run:
-            self.root.after(3000, lambda: self.tray.notify(APP_NAME, "Działam w tle - ikona jest przy zegarze."))
+            self.root.after(3000, lambda: self.tray.notify(APP_NAME, _("Działam w tle - ikona jest przy zegarze.")))
         self.root.after(150, self._pump)
         log.info("%s %s uruchomiony (dane: %s)", APP_NAME, __version__, data_dir())
         self.root.mainloop()
@@ -218,22 +251,30 @@ class App:
 
 
 # ==================================================================== autotest i demo
-def render_demos(out: Path) -> int:
+def render_demos(out: Path, languages: Optional[List[str]] = None) -> int:
+    """Przykładowe ekrany PNG; dla kilku języków pliki dostają przyrostek _en/_zh."""
     from .core import utcnow
     from .screens import SCREEN_CLASSES
     from .screens import alert
     out.mkdir(parents=True, exist_ok=True)
-    defaults = config.defaults()
+    before = i18n.get_language()
     now = utcnow()
     n = 0
-    for cls in SCREEN_CLASSES:
-        for name, img in cls(defaults[cls.KEY]).demo_states(now).items():
-            assert img.size == (240, 240), (cls.KEY, name, img.size)
-            img.save(out / f"{cls.KEY}_{name}.png")
-            n += 1
-    for name, img in alert.demo_states(now).items():
-        img.save(out / f"alert_{name}.png")
-        n += 1
+    try:
+        for lang in languages or [before]:
+            i18n.set_language(lang)
+            sfx = "" if not languages or lang == "pl" else f"_{lang}"
+            defaults = config.defaults()
+            for cls in SCREEN_CLASSES:
+                for name, img in cls(defaults[cls.KEY]).demo_states(now).items():
+                    assert img.size == (240, 240), (cls.KEY, name, img.size)
+                    img.save(out / f"{cls.KEY}_{name}{sfx}.png")
+                    n += 1
+            for name, img in alert.demo_states(now).items():
+                img.save(out / f"alert_{name}{sfx}.png")
+                n += 1
+    finally:
+        i18n.set_language(before)
     return n
 
 
@@ -254,7 +295,16 @@ def selftest(report: Optional[str]) -> int:
             lines.append(f"{'FAIL' if required else 'WARN'}  {name}\n{traceback.format_exc()}")
 
     check("fonty", lambda: __import__("smalltv.core", fromlist=["font"]).font("bold", 12).getname())
-    check("ekrany demo", lambda: f"{render_demos(tmp / 'demo')} obrazków")
+    check("ekrany demo (pl/en/zh)", lambda: f"{render_demos(tmp / 'demo', list(i18n.LANGUAGES))} obrazków")
+
+    def cjk():
+        from .core import font
+        f = font("bold", 12, cjk=True)
+        name = " ".join(f.getname())
+        if os.name == "nt" and "YaHei" not in name and "Noto" not in name:
+            raise RuntimeError(f"brak chińskiej czcionki, jest: {name}")
+        return name
+    check("czcionka chińska", cjk, required=os.name == "nt")
     check("konfiguracja", lambda: (config.save(config.defaults()), sorted(config.load().keys()))[1][:5])
     check("ikona tray", lambda: __import__("smalltv.tray", fromlist=["icon_image"]).icon_image("warn").size)
     check("psutil", lambda: __import__("psutil").cpu_count())
@@ -311,7 +361,7 @@ def selftest(report: Optional[str]) -> int:
     return 0 if ok else 1
 
 
-def screenshots(out: str) -> int:
+def screenshots(out: str, lang: str = "", ui_theme: str = "", prefix: str = "ui") -> int:
     """Zrzuty wszystkich zakładek okna ustawień (do kontroli wyglądu w CI)."""
     import tkinter as tk
     from PIL import ImageGrab
@@ -321,16 +371,22 @@ def screenshots(out: str) -> int:
     outp = Path(out)
     outp.mkdir(parents=True, exist_ok=True)
     app = App(background=True)
+    if lang:
+        app.cfg["language"] = lang
+        i18n.set_language(lang)
+    if ui_theme:
+        app.cfg["ui_theme"] = ui_theme
     app.engine = Engine(app.cfg)
     app.root = tk.Tk()
     app.root.withdraw()
+    app.apply_theme()
     app.open_settings()
     win = app.settings.win
     win.geometry("+20+20")
     nb = app.settings.nb
     for i, _tab in enumerate(nb.tabs()):
         nb.select(i)
-        for _ in range(5):
+        for _u in range(5):
             app.root.update()
         win.lift()
         win.attributes("-topmost", True)
@@ -339,7 +395,7 @@ def screenshots(out: str) -> int:
         _t.sleep(0.4)
         x, y = win.winfo_rootx(), win.winfo_rooty()
         w, h = win.winfo_width(), win.winfo_height()
-        ImageGrab.grab(bbox=(x, y, x + w, y + h), all_screens=True).save(outp / f"ui_{i:02d}.png")
+        ImageGrab.grab(bbox=(x, y, x + w, y + h), all_screens=True).save(outp / f"{prefix}_{i:02d}.png")
     app.settings.close()
     app.root.destroy()
     return 0
@@ -352,6 +408,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--demo", metavar="KATALOG", help="zapisz przykładowe ekrany PNG i zakończ")
     ap.add_argument("--version", action="store_true")
     ap.add_argument("--screenshots", metavar="KATALOG", help=argparse.SUPPRESS)
+    ap.add_argument("--lang", default="", help=argparse.SUPPRESS)
+    ap.add_argument("--theme", default="", help=argparse.SUPPRESS)
+    ap.add_argument("--prefix", default="ui", help=argparse.SUPPRESS)
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     if args.version:
@@ -361,9 +420,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.selftest is not None:
         return selftest(args.selftest or None)
     if args.screenshots:
-        return screenshots(args.screenshots)
+        return screenshots(args.screenshots, args.lang, args.theme, args.prefix)
     if args.demo:
-        n = render_demos(Path(args.demo))
+        n = render_demos(Path(args.demo), [args.lang] if args.lang else None)
         if sys.stdout is not None:
             print(f"Zapisano {n} obrazków w {args.demo}")
         return 0
@@ -374,7 +433,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         log.exception("Błąd krytyczny")
         try:
             import tkinter.messagebox as mb
-            mb.showerror(APP_NAME, f"Aplikacja napotkała błąd i musi się zamknąć.\n\nSzczegóły w pliku:\n{log_path()}")
+            mb.showerror(APP_NAME, _("Aplikacja napotkała błąd i musi się zamknąć.\n\nSzczegóły w pliku:\n{path}",
+                                     path=log_path()))
         except Exception:  # noqa: BLE001
             pass
         return 1

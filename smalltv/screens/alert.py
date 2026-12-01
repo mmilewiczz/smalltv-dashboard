@@ -10,19 +10,36 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from .. import i18n
+from ..i18n import _
 from ..core import DIM, FG, OK, WARN, Canvas, draw_header, draw_status, ellipsize, log, utcnow, wrap
 
 ACCENT = (217, 119, 87)
 ALERT_DEFAULTS = {"enabled": True, "on_stop": True, "on_notification": True, "seconds": 45, "port": 47812}
 HOOK_MARK = "smalltv-dashboard"
 
-TRANSLATIONS = [
-    ("needs your permission to use", "potrzebuje zgody na użycie"),
-    ("needs your permission", "potrzebuje Twojej zgody"),
-    ("is waiting for your input", "czeka na Twoją odpowiedź"),
-    ("waiting for your input", "czeka na Twoją odpowiedź"),
-    ("needs your attention", "potrzebuje Twojej uwagi"),
-]
+# komunikaty Claude Code są po angielsku - tłumaczymy typowe frazy (tekst źródłowy angielski)
+PHRASES = ["needs your permission to use", "needs your permission", "is waiting for your input",
+           "waiting for your input", "needs your attention"]
+PHRASES_PL = {"needs your permission to use": "potrzebuje zgody na użycie",
+              "needs your permission": "potrzebuje Twojej zgody", "is waiting for your input": "czeka na Twoją odpowiedź",
+              "waiting for your input": "czeka na Twoją odpowiedź", "needs your attention": "potrzebuje Twojej uwagi"}
+PHRASES_ZH = {"needs your permission to use": "需要你批准使用", "needs your permission": "需要你的批准",
+              "is waiting for your input": "正在等待你的回复", "waiting for your input": "正在等待你的回复",
+              "needs your attention": "需要你的注意"}
+
+
+def localize_message(msg: str) -> str:
+    """Tłumaczy typowy komunikat Claude Code na bieżący język (angielski zostaje bez zmian)."""
+    table = {"pl": PHRASES_PL, "zh": PHRASES_ZH}.get(i18n.get_language())
+    if not table or not msg:
+        return msg
+    low = msg.lower()
+    for en in PHRASES:
+        if en in low:
+            i = low.index(en)
+            return msg[:i] + table[en] + msg[i + len(en):]
+    return msg
 
 
 @dataclass
@@ -40,13 +57,7 @@ def event_from_hook(payload: dict) -> Optional[AlertEvent]:
     if name in ("stop", "subagentstop"):
         return AlertEvent("stop", project, "")
     if name == "notification":
-        msg = str(payload.get("message") or "")
-        for en, pl in TRANSLATIONS:
-            if en in msg.lower():
-                i = msg.lower().index(en)
-                msg = msg[:i] + pl + msg[i + len(en):]
-                break
-        return AlertEvent("notification", project, msg)
+        return AlertEvent("notification", project, str(payload.get("message") or ""))
     return None
 
 
@@ -69,14 +80,15 @@ def render_alert(ev: AlertEvent, now: Optional[datetime] = None):
     draw_header(c, "CLAUDE CODE", ACCENT, ellipsize(ev.project, "semibold", 9.5, 100) if ev.project else None)
     if ev.kind == "stop":
         _check(c, 120, 92, 34, OK)
-        c.text(120, 160, "Gotowe!", "bold", 24, FG, anchor="ms")
-        c.text(120, 184, "Claude skończył zadanie", "medium", 12, DIM, anchor="ms")
+        c.text(120, 160, _("Gotowe!"), "bold", 24, FG, anchor="ms")
+        c.text(120, 184, _("Claude skończył zadanie"), "medium", 12, DIM, anchor="ms")
     else:
         _bell(c, 120, 92, 34, WARN)
-        c.text(120, 160, "Czeka na Ciebie", "bold", 22, FG, anchor="ms")
-        for i, ln in enumerate(wrap(ev.message or "Claude potrzebuje Twojej uwagi", "medium", 11.5, 210)[:2]):
+        c.text(120, 160, _("Czeka na Ciebie"), "bold", 22, FG, anchor="ms")
+        msg = localize_message(ev.message) or _("Claude potrzebuje Twojej uwagi")
+        for i, ln in enumerate(wrap(msg, "medium", 11.5, 210)[:2]):
             c.text(120, 182 + i * 15, ln, "medium", 11.5, DIM, anchor="ms")
-    draw_status(c, f"o {ev.at.astimezone():%H:%M}", OK if ev.kind == "stop" else WARN)
+    draw_status(c, _("o {t}", t=f"{ev.at.astimezone():%H:%M}"), OK if ev.kind == "stop" else WARN)
     return c.finish()
 
 
@@ -173,6 +185,6 @@ def uninstall_hooks(path: Optional[Path] = None) -> bool:
 
 
 def demo_states(now: datetime) -> dict:
-    return {"gotowe": render_alert(AlertEvent("stop", "moj-projekt", "", now), now),
+    return {"gotowe": render_alert(AlertEvent("stop", _("moj-projekt"), "", now), now),
             "zgoda": render_alert(event_from_hook({"hook_event_name": "Notification", "cwd": "C:\\Projekty\\gra",
                                                    "message": "Claude needs your permission to use Bash"}), now)}

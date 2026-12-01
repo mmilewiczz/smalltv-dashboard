@@ -12,6 +12,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from . import core
 from .core import DeviceError, Screen, SmallTV, log, to_jpeg, utcnow
+from .i18n import _
 from .screens import BY_KEY
 from .screens.alert import AlertEvent, render_alert
 
@@ -21,7 +22,7 @@ OUR_FILES = re.compile(r"(?:stv|smalltv)_[a-z0-9_]+\.jpg|claude_usage_[ab]\.jpg"
 @dataclass
 class Status:
     state: str = "starting"      # starting | ok | warn | error | paused
-    text: str = "Uruchamianie…"
+    text: str = ""
     screen: str = ""
     device: str = ""
 
@@ -114,6 +115,9 @@ class Engine(threading.Thread):
 
     def _rebuild(self, cfg: dict):
         old_host = self.cfg.get("device_host")
+        if cfg.get("language") != self.cfg.get("language"):
+            self.screens = []  # nowy język - wszystko rysujemy od nowa
+            self.slots.clear()
         self.cfg = cfg
         screens: List[Screen] = []
         enabled = cfg.get("enabled") or {}
@@ -144,7 +148,7 @@ class Engine(threading.Thread):
         if time.time() - self.last_discovery < 120:
             return False
         self.last_discovery = time.time()
-        self._set_status("warn", "Szukam ekranu SmallTV w sieci…")
+        self._set_status("warn", _("Szukam ekranu SmallTV w sieci…"))
         found = core.discover()
         if len(found) == 1:
             host = found[0][0]
@@ -158,9 +162,9 @@ class Engine(threading.Thread):
             self.failures, self.retry_at = 0, 0.0
             return True
         if len(found) > 1:
-            self._set_status("warn", "Znaleziono kilka ekranów - wybierz adres w ustawieniach")
+            self._set_status("warn", _("Znaleziono kilka ekranów - wybierz adres w ustawieniach"))
         else:
-            self._set_status("error", "Nie znaleziono ekranu SmallTV w sieci")
+            self._set_status("error", _("Nie znaleziono ekranu SmallTV w sieci"))
         return False
 
     def _setup_device(self):
@@ -192,10 +196,9 @@ class Engine(threading.Thread):
         if slot and min_interval and now - slot.ts < min_interval:
             return slot.name, None  # za wcześnie na kolejny zapis do pamięci flash
         a, b = f"stv_{key}_a.jpg", f"stv_{key}_b.jpg"
-        if slot and slot.name == self.shown:
-            name = b if slot.name == a else a  # wyświetlanego pliku nie nadpisujemy
-        else:
-            name = slot.name if slot else a
+        name = slot.name if slot else a
+        if name == self.shown:
+            name = b if name == a else a  # wyświetlanego pliku nie nadpisujemy
         self.tv.upload(name, data)
         old = slot.name if slot and slot.name != name else None
         self.slots[key] = Slot(name, digest, now)
@@ -218,14 +221,14 @@ class Engine(threading.Thread):
             if old:
                 self.tv.delete(old)
             self.failures = 0
-            self._set_status("ok", f"Wyświetlam: {label}", label)
+            self._set_status("ok", _("Wyświetlam: {name}", name=label), label)
             return True
         except DeviceError as e:
             log.warning("%s", e)
             self.device_ready = False
             self.failures += 1
             self.retry_at = time.time() + min(120, 15 * self.failures)
-            self._set_status("error", f"Ekran nie odpowiada ({self.tv.address})")
+            self._set_status("error", _("Ekran nie odpowiada ({addr})", addr=self.tv.address))
             if self.failures >= 3 and self.cfg.get("auto_discover", True):
                 self._discover()
             return False
@@ -243,7 +246,7 @@ class Engine(threading.Thread):
         with self._lock:
             alert, pinned = self.alert, self.pinned
         if alert and now < alert[1]:
-            self._display("alert", "powiadomienie Claude Code", render_alert(alert[0]))
+            self._display("alert", _("powiadomienie Claude Code"), render_alert(alert[0]))
             return max(1.0, min(alert[1] - now, rotate))
         if alert:
             with self._lock:
@@ -259,25 +262,25 @@ class Engine(threading.Thread):
                 self._safe_update(s)
                 img = self._render(s)
                 if img is not None:
-                    self._display(s.key, BY_KEY[s.key].NAME, img)
+                    self._display(s.key, _(BY_KEY[s.key].NAME), img)
                 return min(rotate, max(1.0, pinned[1] - now))
         if pinned:
             with self._lock:
                 self.pinned = None
             self._rebuild(self.cfg)  # usuń tymczasowy ekran
         if not self.screens:
-            self._set_status("warn", "Żaden ekran nie jest skonfigurowany - otwórz ustawienia")
+            self._set_status("warn", _("Żaden ekran nie jest skonfigurowany - otwórz ustawienia"))
             return 30.0
-        for _ in range(len(self.screens)):
+        for _u in range(len(self.screens)):
             self.idx = (self.idx + 1) % len(self.screens)
             s = self.screens[self.idx]
             self._safe_update(s)
             if s.active():
                 img = self._render(s)
                 if img is not None:
-                    self._display(s.key, BY_KEY[s.key].NAME, img, s.min_upload_interval)
+                    self._display(s.key, _(BY_KEY[s.key].NAME), img, s.min_upload_interval)
                 return rotate
-        self._set_status("warn", "Nic do pokazania (np. nic nie gra)")
+        self._set_status("warn", _("Nic do pokazania (np. nic nie gra)"))
         return rotate
 
     @staticmethod
@@ -297,13 +300,13 @@ class Engine(threading.Thread):
             wait = 10.0
             try:
                 if self.cfg.get("paused"):
-                    self._set_status("paused", "Wstrzymane")
+                    self._set_status("paused", _("Wstrzymane"))
                     wait = 3600.0
                 elif not self.tv:
                     if self.cfg.get("auto_discover", True):
                         self._discover()
                     if not self.tv:
-                        self._set_status("error", "Nie znaleziono ekranu - wpisz adres w ustawieniach")
+                        self._set_status("error", _("Nie znaleziono ekranu - wpisz adres w ustawieniach"))
                         wait = 30.0
                     else:
                         wait = 0.1

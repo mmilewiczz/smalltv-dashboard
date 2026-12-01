@@ -55,8 +55,13 @@ try {
     SelfTest $exe "$PWD\selftest-exe.txt"
     Native "Test działania aplikacji" { python tests/smoke_exe.py $exe ci-shots }
     Say "`n=== Zrzuty okna ustawień ==="
-    $p = Start-Process -FilePath $exe -ArgumentList "--screenshots", "`"$PWD\ci-shots`"" -Wait -PassThru
-    Say "kod: $($p.ExitCode); plików: $((Get-ChildItem ci-shots -Filter ui_*.png -ErrorAction SilentlyContinue).Count)"
+    foreach ($v in @(@("pl", "light", "ui"), @("pl", "dark", "dark"), @("en", "light", "en"), @("zh", "dark", "zh"))) {
+        $p = Start-Process -FilePath $exe -ArgumentList "--screenshots", "`"$PWD\ci-shots`"", "--lang", $v[0], `
+            "--theme", $v[1], "--prefix", $v[2] -Wait -PassThru
+        Say "$($v[2]): kod $($p.ExitCode), plików: $((Get-ChildItem ci-shots -Filter "$($v[2])_*.png" -ErrorAction SilentlyContinue).Count)"
+    }
+    $p = Start-Process -FilePath $exe -ArgumentList "--demo", "`"$PWD\ci-shots\demo-zh`"", "--lang", "zh" -Wait -PassThru
+    Say "demo zh (czcionka Windows): kod $($p.ExitCode)"
 
     Native "Paczka przenośna" {
         Compress-Archive -Path dist\SmallTVDashboard -DestinationPath "dist\SmallTV-Dashboard-portable-$ver.zip" -Force

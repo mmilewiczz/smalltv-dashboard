@@ -23,6 +23,7 @@ TMP = Path(tempfile.mkdtemp(prefix="stv-test-"))
 os.environ["SMALLTV_DATA_DIR"] = str(TMP / "data")
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
 
 from PIL import Image  # noqa: E402
 
@@ -253,6 +254,9 @@ os.environ["PATH"] = f"{bindir}{os.pathsep}{os.environ['PATH']}"
 
 from smalltv import config  # noqa: E402
 from smalltv import core  # noqa: E402
+from smalltv import i18n as _i18n  # noqa: E402
+
+_i18n.set_language("pl")  # testy sprawdzają polskie teksty
 from smalltv.engine import Engine  # noqa: E402
 from smalltv.screens import BY_KEY, SCREEN_CLASSES  # noqa: E402
 from smalltv.screens import alert as alert_mod  # noqa: E402
@@ -415,7 +419,8 @@ ok(d == {"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "com
    "Hooki: odinstalowanie przywraca stan")
 ev = alert_mod.event_from_hook({"hook_event_name": "Notification", "cwd": "C:\\Projekty\\gra",
                                 "message": "Claude needs your permission to use Bash"})
-ok(ev.kind == "notification" and ev.project == "gra" and "potrzebuje zgody" in ev.message, "Hooki: tłumaczenie zdarzenia")
+ok(ev.kind == "notification" and ev.project == "gra" and "potrzebuje zgody" in alert_mod.localize_message(ev.message),
+   "Hooki: tłumaczenie zdarzenia")
 
 # ============================================================ lokalny serwer
 got = []
@@ -511,6 +516,54 @@ e2.stop()
 # ============================================================ wszystkie ekrany demo
 from smalltv.app import render_demos  # noqa: E402
 ok(render_demos(TMP / "demo") >= 25, "Demo: wszystkie ekrany się rysują")
+n3 = render_demos(TMP / "demo3", ["pl", "en", "zh"])
+ok(n3 >= 75 and len(list((TMP / "demo3").glob("*_zh.png"))) * 3 == n3, "Demo: ekrany w trzech językach")
+
+# ============================================================ języki
+import string  # noqa: E402
+from i18n_keys import collect  # noqa: E402
+from smalltv import i18n  # noqa: E402
+from smalltv.i18n_data import TR  # noqa: E402
+_bare = []
+keys, _dyn = collect(_bare)
+ok(not _bare, f"Tłumaczenia: komunikaty błędów przechodzą przez _(){' ' + repr(_bare[:3]) if _bare else ''}")
+missing = [k for k in keys if k not in TR or not TR[k].get("en") or not TR[k].get("zh")]
+ok(not missing, f"Tłumaczenia: komplet en/zh ({len(keys)} tekstów){' brak: ' + repr(missing[:5]) if missing else ''}")
+fmt = string.Formatter()
+
+
+def _ph(s):
+    return sorted(x[1] for x in fmt.parse(s) if x[1])
+
+
+bad = [k for k, v in TR.items() for lang in ("en", "zh") if _ph(k) != _ph(v.get(lang, ""))]
+ok(not bad, f"Tłumaczenia: te same parametry {{…}}{' źle: ' + repr(bad[:3]) if bad else ''}")
+stale = [k for k in TR if k not in keys]
+ok(not stale, f"Tłumaczenia: brak nieużywanych wpisów{' ' + repr(stale[:3]) if stale else ''}")
+i18n.set_language("en")
+ok(i18n._("Zapisz") == "Save" and i18n.plural(3, "days") == "3 days" and i18n.ago(datetime.now(timezone.utc)
+   - timedelta(minutes=5), datetime.now(timezone.utc)) == "5 min ago", "Język: angielski")
+i18n.set_language("zh")
+ok(i18n._("Zapisz") == "保存" and "天" in i18n.plural(3, "days"), "Język: chiński")
+from smalltv import core as _core  # noqa: E402
+ok(_core.wrap("这是一个很长的中文句子用来测试按字符换行是否正常工作", "semibold", 15, 120).__len__() >= 2,
+   "Język: chiński tekst łamany po znakach")
+i18n.set_language("pl")
+ok(i18n._("Zapisz") == "Zapisz" and i18n.fmt_num(1234.5) == "1 234,5", "Język: polski")
+_old = TMP / "old.json"
+_old.write_text(json.dumps({"device_host": "1.2.3.4"}), encoding="utf-8")
+ok(config.load(_old)["language"] == "pl" and config.load(_old)["device_host"] == "1.2.3.4",
+   "Język: aktualizacja z 1.0 zostawia polski")
+ok(config.first_run_defaults("zh")["news"]["feeds"] != config.first_run_defaults("pl")["news"]["feeds"],
+   "Język: domyślne newsy zależne od języka")
+
+# ============================================================ licencja
+lic = (ROOT / "LICENSE").read_text(encoding="utf-8")
+ok("MIT License" in lic and "mmilewiczz" in lic
+   and (ROOT / "smalltv" / "assets" / "LICENSE.txt").read_text(encoding="utf-8") == lic,
+   "Licencja: MIT, kopia w aplikacji zgodna")
+from smalltv import theme  # noqa: E402
+ok(all(theme.flag(c).size == (30, 20) for c in ("pl", "en", "zh")), "Wygląd: flagi")
 from smalltv.tray import icon_image  # noqa: E402
 ok(all(icon_image(s).size == (64, 64) for s in ("ok", "warn", "error", "paused")), "Tray: ikony stanu")
 

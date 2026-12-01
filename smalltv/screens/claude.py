@@ -17,6 +17,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from .. import i18n
+from ..i18n import _
 from ..core import (DIM, FAINT, Canvas, Field, Screen, ScreenError, draw_bar_row, draw_gauge, draw_header,
                     draw_message, draw_status, footer_for, log, utcnow)
 
@@ -33,7 +35,6 @@ TOKEN_URLS = [u.strip() for u in os.environ.get("CLAUDE_SMALLTV_TOKEN_URL", "").
 CLIENT_ID = "9d1c250a-e61b-44d9-88ed-5944d1962f5e"  # publiczny identyfikator aplikacji Claude Code
 OAUTH_BETA = "oauth-2025-04-20"
 
-DAYS_PL = ["pn", "wt", "śr", "cz", "pt", "sb", "nd"]
 
 _UA: Optional[str] = None
 
@@ -107,13 +108,13 @@ class Credentials:
         if data:
             self.source, self.path = "keychain", None
             return data
-        raise ScreenError("Brak logowania", "Zainstaluj Claude Code i zaloguj się: claude, potem /login")
+        raise ScreenError(_("Brak logowania"), _("Zainstaluj Claude Code i zaloguj się: claude, potem /login"))
 
     def oauth(self) -> Tuple[dict, dict]:
         data = self.load()
         o = data.get("claudeAiOauth") or {}
         if not o.get("accessToken"):
-            raise ScreenError("Brak logowania", "W Claude Code wpisz /login (konto claude.ai)")
+            raise ScreenError(_("Brak logowania"), _("W Claude Code wpisz /login (konto claude.ai)"))
         return data, o
 
     @staticmethod
@@ -124,7 +125,7 @@ class Credentials:
         return time.time() * 1000 > float(exp) - margin_ms
 
     def access_token(self) -> Tuple[str, dict]:
-        _, o = self.oauth()
+        _u, o = self.oauth()
         if self._expired(o):
             o = self.refresh(used_token=o.get("accessToken"))
         return o["accessToken"], o
@@ -136,7 +137,7 @@ class Credentials:
         if o.get("accessToken") != used_token and not self._expired(o):
             return o  # ktoś (Claude Code) już odświeżył
         if not self.auto_refresh or self.source != "file" or not o.get("refreshToken"):
-            raise ScreenError("Sesja wygasła", "Uruchom Claude Code (claude), żeby odświeżyć logowanie")
+            raise ScreenError(_("Sesja wygasła"), _("Uruchom Claude Code (claude), żeby odświeżyć logowanie"))
 
         payload = {"grant_type": "refresh_token", "refresh_token": o["refreshToken"], "client_id": CLIENT_ID}
         for url in TOKEN_URLS:
@@ -155,13 +156,13 @@ class Credentials:
                     detail = e.read()[:300].decode("utf-8", "replace")
                     log.warning("Odświeżanie logowania: HTTP %s z %s (%s): %s", e.code, url, mode, detail)
                     if e.code == 429:
-                        raise ScreenError("Za często", "Odświeżę logowanie za chwilę", status=429,
+                        raise ScreenError(_("Za często"), _("Odświeżę logowanie za chwilę"), status=429,
                                           retry_after=_retry_after(e.headers) or 120)
                     if "invalid_grant" in detail:
-                        _, o2 = self.oauth()  # może Claude Code właśnie wymienił token
+                        _u, o2 = self.oauth()  # może Claude Code właśnie wymienił token
                         if o2.get("accessToken") != o.get("accessToken") and not self._expired(o2):
                             return o2
-                        raise ScreenError("Sesja wygasła", "Uruchom claude i zaloguj się ponownie (/login)")
+                        raise ScreenError(_("Sesja wygasła"), _("Uruchom claude i zaloguj się ponownie (/login)"))
                     continue
                 except (urllib.error.URLError, OSError) as e:
                     log.warning("Odświeżanie logowania: %s: %s", url, e)
@@ -169,7 +170,7 @@ class Credentials:
                 if not resp.get("access_token"):
                     continue
                 return self._store(data, o, resp)
-        raise ScreenError("Nie odświeżono logowania", "Uruchom claude, żeby zalogować się ponownie")
+        raise ScreenError(_("Nie odświeżono logowania"), _("Uruchom claude, żeby zalogować się ponownie"))
 
     def _store(self, data: dict, o: dict, resp: dict) -> dict:
         new = dict(o)
@@ -205,6 +206,7 @@ LABELS = {
     "seven_day_sonnet": "Sonnet",
     "seven_day_oauth_apps": "Aplikacje",
     "seven_day_cowork": "Cowork",
+    "extra_usage": "Dodatkowe",
 }
 
 
@@ -246,7 +248,7 @@ def parse_time(v) -> Optional[datetime]:
         if s.endswith("Z"):
             s = s[:-1] + "+00:00"
         if "." in s:  # przytnij ułamki sekund do 6 cyfr (zgodność ze starszym Pythonem)
-            head, _, rest = s.partition(".")
+            head, _u, rest = s.partition(".")
             digits = "".join(ch for ch in rest if ch.isdigit())
             tz = rest[len(digits):]
             s = f"{head}.{digits[:6].ljust(6, '0')}{tz}"
@@ -282,7 +284,7 @@ def parse_usage(raw: dict, plan: Optional[str] = None) -> Snapshot:
 
     extra = data.get("extra_usage")
     if isinstance(extra, dict) and extra.get("is_enabled") and isinstance(extra.get("utilization"), (int, float)):
-        extras.append(Window("extra_usage", "Dodatkowe", float(extra["utilization"]), None, timedelta(days=30)))
+        extras.append(Window("extra_usage", LABELS["extra_usage"], float(extra["utilization"]), None, timedelta(days=30)))
 
     extras.sort(key=lambda w: w.util or 0, reverse=True)
     return Snapshot(session, week, extras[:2], plan)
@@ -303,18 +305,18 @@ def fetch_usage(token: str) -> dict:
         body = e.read()[:400].decode("utf-8", "replace")
         log.debug("API %s: %s", e.code, body)
         if e.code == 401:
-            raise ScreenError("Sesja wygasła", "Uruchom claude i zaloguj się (/login)", status=401)
+            raise ScreenError(_("Sesja wygasła"), _("Uruchom claude i zaloguj się (/login)"), status=401)
         if e.code == 403:
             if "user:profile" in body:
-                raise ScreenError("Zły typ logowania", "Zaloguj się przez /login, nie setup-token", status=403)
-            raise ScreenError("Brak dostępu", "Czy konto ma plan Pro/Max?", status=403)
+                raise ScreenError(_("Zły typ logowania"), _("Zaloguj się przez /login, nie setup-token"), status=403)
+            raise ScreenError(_("Brak dostępu"), _("Czy konto ma plan Pro/Max?"), status=403)
         if e.code == 429:
-            raise ScreenError("Za często", "Odczekam chwilę", status=429, retry_after=_retry_after(e.headers) or 300)
-        raise ScreenError(f"Błąd API {e.code}", "Spróbuję ponownie za chwilę", status=e.code)
+            raise ScreenError(_("Za często"), _("Odczekam chwilę"), status=429, retry_after=_retry_after(e.headers) or 300)
+        raise ScreenError(_("Błąd API {code}", code=e.code), _("Spróbuję ponownie za chwilę"), status=e.code)
     except (urllib.error.URLError, socket.timeout, OSError) as e:
-        raise ScreenError("Brak internetu", str(getattr(e, "reason", e))[:60])
+        raise ScreenError(_("Brak internetu"), str(getattr(e, "reason", e))[:60])
     except json.JSONDecodeError:
-        raise ScreenError("Dziwna odpowiedź API", "Spróbuję ponownie za chwilę")
+        raise ScreenError(_("Dziwna odpowiedź API"), _("Spróbuję ponownie za chwilę"))
 
 
 def get_snapshot(creds: Credentials) -> Snapshot:
@@ -337,11 +339,11 @@ def fmt_reset(w: Optional[Window], now: datetime) -> str:
     if not w:
         return "—"
     if not w.resets_at:
-        return "nieaktywna" if w.key == "five_hour" else "—"
+        return _("nieaktywna") if w.key == "five_hour" else "—"
     local = w.resets_at.astimezone()
     if local - now.astimezone() <= timedelta(hours=20):
-        return f"do {local:%H:%M}"
-    return f"{DAYS_PL[local.weekday()]} {local:%H:%M}"
+        return _("do {t}", t=f"{local:%H:%M}")
+    return f"{i18n.day_short(local.weekday())} {local:%H:%M}"
 
 
 def _gauge(c: Canvas, cx, cy, r, width, w: Optional[Window], title: str, now: datetime):
@@ -360,19 +362,19 @@ def render_claude(snap: Optional[Snapshot], err: Optional[ScreenError], now: Opt
     c = Canvas()
     draw_header(c, "CLAUDE", ACCENT, snap.plan if snap else None)
     if not snap:
-        e = err or ScreenError("Łączenie…", "")
+        e = err or ScreenError(_("Łączenie…"), "")
         draw_message(c, e.title, e.hint, is_error=bool(err))
         draw_status(c, now.astimezone().strftime("%H:%M"), DIM if not err else (240, 92, 78))
         return c.finish()
 
     rows = snap.extras
     cy, r, width = (100, 42, 9) if rows else (112, 45, 10)
-    _gauge(c, 63, cy, r, width, snap.session, "SESJA 5H", now)
-    _gauge(c, 177, cy, r, width, snap.week, "TYDZIEŃ", now)
+    _gauge(c, 63, cy, r, width, snap.session, _("SESJA 5H"), now)
+    _gauge(c, 177, cy, r, width, snap.week, _("TYDZIEŃ"), now)
     if rows:
         c.line(14, 163, 226, 163, FAINT, width=1)
         for i, w in enumerate(rows[:2]):
-            draw_bar_row(c, 183 + i * 20, w.label, w.util, f"{(w.util or 0):.0f}%")
+            draw_bar_row(c, 183 + i * 20, _(w.label), w.util, f"{(w.util or 0):.0f}%")
     msg, col = footer_for(snap.fetched_at, err, now, stale_after, stamp_minutes)
     draw_status(c, msg, col)
     return c.finish()
@@ -426,7 +428,7 @@ class ClaudeScreen(Screen):
             self.error = e
             log.warning("Claude: nie pobrano zużycia: %s", e)
         except Exception as e:  # noqa: BLE001
-            self.error = ScreenError("Błąd", str(e)[:80])
+            self.error = ScreenError(_("Błąd"), str(e)[:80])
             log.exception("Claude: nieoczekiwany błąd")
         delay = self.poll
         if self.error and self.error.retry_after:
@@ -441,13 +443,13 @@ class ClaudeScreen(Screen):
     def summary(self) -> str:
         s = self.snapshot
         if not s:
-            return f"brak danych ({self.error})" if self.error else "brak danych"
+            return _("brak danych ({err})", err=self.error) if self.error else _("brak danych")
         f = lambda v: "—" if v is None else f"{v:.0f}%"  # noqa: E731
         now = utcnow()
-        parts = [f"sesja {f(s.session.util if s.session else None)} ({fmt_reset(s.session, now)})",
-                 f"tydzień {f(s.week.util if s.week else None)} ({fmt_reset(s.week, now)})"]
-        parts += [f"{w.label} {f(w.util)}" for w in s.extras]
-        return f"plan {s.plan or '?'}: " + ", ".join(parts)
+        parts = [_("sesja {v} ({r})", v=f(s.session.util if s.session else None), r=fmt_reset(s.session, now)),
+                 _("tydzień {v} ({r})", v=f(s.week.util if s.week else None), r=fmt_reset(s.week, now))]
+        parts += [f"{_(w.label)} {f(w.util)}" for w in s.extras]
+        return _("plan {p}", p=s.plan or "?") + ": " + ", ".join(parts)
 
     def demo_states(self, now: datetime) -> dict:
         def win(key, util, reset_in, length):
@@ -461,14 +463,14 @@ class ClaudeScreen(Screen):
             "intensywnie": (Snapshot(win("five_hour", 78, timedelta(minutes=48), h5),
                                      win("seven_day", 92, timedelta(hours=14), d7),
                                      [win("seven_day_opus", 64, timedelta(days=2), d7),
-                                      Window("extra_usage", "Dodatkowe", 12, None, timedelta(days=30))], "max",
+                                      Window("extra_usage", LABELS["extra_usage"], 12, None, timedelta(days=30))], "max",
                                      fresh), None),
             "nowa-sesja": (Snapshot(win("five_hour", 0, None, h5), win("seven_day", 7, timedelta(days=6, hours=2), d7),
                                     [], "pro", fresh), None),
             "brak-internetu": (Snapshot(win("five_hour", 35, timedelta(hours=2), h5),
                                         win("seven_day", 58, timedelta(days=1, hours=5), d7), [], "max",
-                                        now - timedelta(minutes=25)), ScreenError("Brak internetu", "")),
-            "brak-logowania": (None, ScreenError("Brak logowania",
-                                                 "Zainstaluj Claude Code i zaloguj się: claude, potem /login")),
+                                        now - timedelta(minutes=25)), ScreenError(_("Brak internetu"), "")),
+            "brak-logowania": (None, ScreenError(_("Brak logowania"),
+                                                 _("Zainstaluj Claude Code i zaloguj się: claude, potem /login"))),
         }
         return {k: render_claude(s, e, now) for k, (s, e) in states.items()}

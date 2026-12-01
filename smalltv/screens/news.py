@@ -12,7 +12,9 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import List, Optional, Tuple
 
-from ..core import (DIM, FG, Canvas, Field, Screen, ScreenError, ago_pl, draw_header, draw_message, draw_status,
+from .. import i18n
+from ..i18n import _
+from ..core import (DIM, FG, Canvas, Field, Screen, ScreenError, draw_header, draw_message, draw_status,
                     ellipsize, http_bytes, log, utcnow, wrap)
 
 ACCENT = (250, 204, 21)
@@ -27,6 +29,9 @@ PRESETS: List[Tuple[str, str]] = [
     ("Bankier - wiadomości", "https://www.bankier.pl/rss/wiadomosci.xml"),
     ("Nauka w Polsce (PAP)", "https://naukawpolsce.pap.pl/all/rss.xml"),
     ("BBC News (EN)", "https://feeds.bbci.co.uk/news/rss.xml"),
+    ("BBC News - World (EN)", "https://feeds.bbci.co.uk/news/world/rss.xml"),
+    ("BBC News - Technology (EN)", "https://feeds.bbci.co.uk/news/technology/rss.xml"),
+    ("BBC 中文 (简体)", "https://feeds.bbci.co.uk/zhongwen/simp/rss.xml"),
 ]
 
 
@@ -133,13 +138,13 @@ def render_news(items: List[Headline], idx: int, err: Optional[ScreenError], now
     now = now or utcnow()
     c = Canvas()
     if not items:
-        draw_header(c, "NEWSY", ACCENT)
-        e = err or ScreenError("Brak newsów", "Dodaj kanały RSS w ustawieniach")
+        draw_header(c, _("NEWSY"), ACCENT)
+        e = err or ScreenError(_("Brak newsów"), _("Dodaj kanały RSS w ustawieniach"))
         draw_message(c, e.title, e.hint, is_error=bool(err))
         return c.finish()
     h = items[idx % len(items)]
-    draw_header(c, "NEWSY", ACCENT, ellipsize(h.source.upper(), "semibold", 9.5, 110) if h.source else None)
-    when = ago_pl(h.published, now) if h.published else ""
+    draw_header(c, _("NEWSY"), ACCENT, ellipsize(h.source.upper(), "semibold", 9.5, 110) if h.source else None)
+    when = i18n.ago(h.published, now) if h.published else ""
     if when:
         c.text(14, 52, when.upper(), "semibold", 9.5, ACCENT, tracking=1.1)
     size, lh, max_lines = 18.5, 24, 6
@@ -226,9 +231,9 @@ class NewsScreen(Screen):
             self.fetched_at = utcnow()
             self.error = None
         elif errors:
-            self.error = ScreenError("Brak połączenia z serwisem", "Sprawdź adresy kanałów RSS")
+            self.error = ScreenError(_("Brak połączenia z serwisem"), _("Sprawdź adresy kanałów RSS"))
         else:
-            self.error = ScreenError("Brak świeżych newsów", "Kanały nie mają nic nowego")
+            self.error = ScreenError(_("Brak świeżych newsów"), _("Kanały nie mają nic nowego"))
 
     def update(self):
         if time.time() >= self.next_fetch:
@@ -241,17 +246,17 @@ class NewsScreen(Screen):
 
     def summary(self) -> str:
         if not self.items:
-            return f"brak newsów ({self.error})" if self.error else "brak newsów"
+            return _("brak newsów ({err})", err=self.error) if self.error else _("brak newsów")
         h = self.items[max(0, self.idx) % len(self.items)]
-        return f"{len(self.items)} nagłówków, teraz: {h.source}: {h.title[:80]}"
+        return _("{n} nagłówków, teraz: {src}: {title}", n=len(self.items), src=h.source, title=h.title[:80])
 
     def demo_states(self, now: datetime) -> dict:
         items = [
-            Headline("Sejm przyjął ustawę o nowych zasadach planowania przestrzennego w gminach", "Polsat News",
+            Headline(_("Sejm przyjął ustawę o nowych zasadach planowania przestrzennego w gminach"), "Polsat News",
                      now - timedelta(minutes=25)),
-            Headline("Rekordowo ciepły grudzień? Synoptycy zapowiadają nawet 14 stopni na zachodzie kraju",
+            Headline(_("Rekordowo ciepły grudzień? Synoptycy zapowiadają nawet 14 stopni na zachodzie kraju"),
                      "Polsat News", now - timedelta(hours=2)),
-            Headline("Nowy teleskop pokazał najodleglejszą galaktykę", "Nauka w Polsce", now - timedelta(hours=5)),
+            Headline(_("Nowy teleskop pokazał najodleglejszą galaktykę"), "Nauka w Polsce", now - timedelta(hours=5)),
         ]
         return {"nagłówek": render_news(items, 0, None, now), "dłuższy": render_news(items, 1, None, now),
                 "brak-kanałów": render_news([], 0, None, now)}

@@ -22,6 +22,8 @@ from typing import Dict, List, Optional
 
 from PIL import Image
 
+from .. import i18n
+from ..i18n import _
 from ..core import (DIM, FG, OK, Canvas, Field, Screen, ScreenError, draw_header, draw_message, draw_status,
                     ellipsize, fmt_num, footer_for, http_bytes, http_json, log, utcnow)
 from ..paths import cache_dir
@@ -32,7 +34,6 @@ STORE = os.environ.get("CLAUDE_SMALLTV_STEAM_STORE", "https://store.steampowered
 CDN_HEADER = "https://cdn.cloudflare.steamstatic.com/steam/apps/{appid}/header.jpg"
 
 STATES = {0: "OFFLINE", 1: "ONLINE", 2: "ZAJĘTY", 3: "ZW", 4: "DRZEMKA", 5: "ONLINE", 6: "ONLINE"}
-from ..core import MONTHS_PL  # noqa: E402
 
 
 @dataclass
@@ -80,14 +81,14 @@ class SteamClient:
             return http_json(f"{API}/{path}/?{q}", timeout=20)
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
-                raise ScreenError("Zły klucz Steam", "Sprawdź steam.api_key w config.json", status=e.code)
+                raise ScreenError(_("Zły klucz Steam"), _("Sprawdź steam.api_key w config.json"), status=e.code)
             if e.code == 429:
-                raise ScreenError("Steam: za często", "Odczekam chwilę", status=429, retry_after=900)
-            raise ScreenError(f"Błąd Steam {e.code}", "Spróbuję ponownie później", status=e.code)
+                raise ScreenError(_("Steam: za często"), _("Odczekam chwilę"), status=429, retry_after=900)
+            raise ScreenError(_("Błąd Steam {code}", code=e.code), _("Spróbuję ponownie później"), status=e.code)
         except (urllib.error.URLError, socket.timeout, OSError) as e:
-            raise ScreenError("Brak internetu", str(getattr(e, "reason", e))[:60])
+            raise ScreenError(_("Brak internetu"), str(getattr(e, "reason", e))[:60])
         except ValueError:
-            raise ScreenError("Dziwna odpowiedź Steam", "Spróbuję ponownie później")
+            raise ScreenError(_("Dziwna odpowiedź Steam"), _("Spróbuję ponownie później"))
 
     def steamid(self) -> str:
         if self._steamid:
@@ -101,7 +102,7 @@ class SteamClient:
         vanity = m.group(1) if m else p
         r = self._call("ISteamUser/ResolveVanityURL/v1", vanityurl=vanity).get("response", {})
         if str(r.get("success")) != "1" or not r.get("steamid"):
-            raise ScreenError("Nie znaleziono profilu", "Sprawdź steam.profile (link do profilu albo SteamID64)")
+            raise ScreenError(_("Nie znaleziono profilu"), _("Sprawdź steam.profile (link do profilu albo SteamID64)"))
         self._steamid = str(r["steamid"])
         return self._steamid
 
@@ -109,7 +110,7 @@ class SteamClient:
         players = self._call("ISteamUser/GetPlayerSummaries/v2", steamids=self.steamid()) \
             .get("response", {}).get("players") or []
         if not players:
-            raise ScreenError("Nie znaleziono profilu", "Sprawdź steam.profile w config.json")
+            raise ScreenError(_("Nie znaleziono profilu"), _("Sprawdź steam.profile w config.json"))
         return players[0]
 
     def owned(self) -> Optional[list]:
@@ -242,16 +243,12 @@ class Covers:
 def fmt_hours(minutes: int) -> str:
     h = minutes / 60
     if minutes and h < 0.1:
-        return f"{minutes} min"
-    return f"{fmt_num(h, 1 if h < 10 else 0)} h"
+        return _("{n} min", n=minutes)
+    return _("{n} h", n=fmt_num(h, 1 if h < 10 else 0))
 
 
 def games_pl(n: int) -> str:
-    if n == 1:
-        return "1 gra"
-    if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14):
-        return f"{n} gry"
-    return f"{n} gier"
+    return i18n.plural(n, "games")
 
 
 def fmt_when(t: Optional[datetime], now: datetime) -> str:
@@ -259,13 +256,12 @@ def fmt_when(t: Optional[datetime], now: datetime) -> str:
         return ""
     d = (now.astimezone().date() - t.astimezone().date()).days
     if d <= 0:
-        return "dziś"
+        return _("dziś")
     if d == 1:
-        return "wczoraj"
+        return _("wczoraj")
     if d < 7:
-        return f"{d} dni temu"
-    lt = t.astimezone()
-    return f"{lt.day} {MONTHS_PL[lt.month - 1]}"
+        return _("{n} dni temu", n=d)
+    return i18n.date_short(t.astimezone())
 
 
 def _placeholder(c: Canvas, game: Game, x1, y1, x2, y2):
@@ -283,16 +279,16 @@ def render_steam(data: Optional[SteamData], err: Optional[ScreenError], covers: 
     c = Canvas()
     if data is None:
         draw_header(c, "STEAM", ACCENT)
-        e = err or ScreenError("Łączenie…", "")
+        e = err or ScreenError(_("Łączenie…"), "")
         draw_message(c, e.title, e.hint, is_error=bool(err))
         return c.finish()
 
     playing = bool(data.playing_appid or data.playing_name)
-    draw_header(c, "STEAM", ACCENT, "W GRZE" if playing else STATES.get(data.state, "ONLINE"),
+    draw_header(c, "STEAM", ACCENT, _("W GRZE") if playing else _(STATES.get(data.state, "ONLINE")),
                 badge_color=OK if playing else DIM)
     g = data.hero()
     if not g:
-        draw_message(c, "Brak ostatnich gier", "Steam nie zwrócił żadnej gry. Czy szczegóły gier są publiczne?")
+        draw_message(c, _("Brak ostatnich gier"), _("Steam nie zwrócił żadnej gry. Czy szczegóły gier są publiczne?"))
         return c.finish()
 
     x1, y1, x2, y2 = 14, 38, 226, 137
@@ -303,23 +299,24 @@ def render_steam(data: Optional[SteamData], err: Optional[ScreenError], covers: 
         _placeholder(c, g, x1, y1, x2, y2)
 
     if playing:
-        c.text(14, 155, "GRASZ TERAZ", "semibold", 9.5, OK, tracking=1.2)
+        c.text(14, 155, _("GRASZ TERAZ"), "semibold", 9.5, OK, tracking=1.2)
     else:
         when = fmt_when(g.last_played, now)
-        c.text(14, 155, "OSTATNIO GRANE" + (f" · {when.upper()}" if when else ""), "semibold", 9.5, DIM,
+        c.text(14, 155, _("OSTATNIO GRANE") + (f" · {when.upper()}" if when else ""), "semibold", 9.5, DIM,
                tracking=1.2)
     c.text(14, 174, ellipsize(g.name, "bold", 15, 212), "bold", 15, FG)
 
-    c.text(14, 193, "2 TYGODNIE", "semibold", 9, DIM, tracking=1.0)
+    c.text(14, 193, _("2 TYGODNIE"), "semibold", 9, DIM, tracking=1.0)
     c.text(14, 211, fmt_hours(g.two_weeks_min), "bold", 15, FG)
-    c.text(124, 193, "ŁĄCZNIE", "semibold", 9, DIM, tracking=1.0)
+    c.text(124, 193, _("ŁĄCZNIE"), "semibold", 9, DIM, tracking=1.0)
     c.text(124, 211, fmt_hours(g.forever_min), "bold", 15, FG)
 
     if err or now - data.fetched_at > stale_after:
         msg, col = footer_for(data.fetched_at, err, now, stale_after)
         draw_status(c, msg, col)
     elif data.library_count:
-        draw_status(c, f"{games_pl(data.library_count)} · {fmt_hours(data.library_minutes)} w bibliotece", DIM)
+        draw_status(c, _("{games} · {hours} w bibliotece", games=games_pl(data.library_count),
+                         hours=fmt_hours(data.library_minutes)), DIM)
     return c.finish()
 
 
@@ -353,7 +350,7 @@ class SteamScreen(Screen):
         self.next_status = 0.0
         self.configured = bool(self.client.key and self.client.profile)
         if not self.configured:
-            self.error = ScreenError("Steam nieskonfigurowany", "Wpisz klucz API i profil w ustawieniach")
+            self.error = ScreenError(_("Steam nieskonfigurowany"), _("Wpisz klucz API i profil w ustawieniach"))
 
     @classmethod
     def missing(cls, cfg: dict) -> Optional[str]:
@@ -375,8 +372,8 @@ class SteamScreen(Screen):
                 owned = self.client.owned()
                 recent = self.client.recent()
                 if owned is None and not recent:
-                    raise ScreenError("Profil prywatny",
-                                      "Steam: Edytuj profil → Prywatność → Szczegóły gier: Publiczne")
+                    raise ScreenError(_("Profil prywatny"),
+                                      _("Steam: Edytuj profil → Prywatność → Szczegóły gier: Publiczne"))
                 fresh = build_library(owned, recent)
                 if self.data:  # zachowaj status gracza do czasu następnego odczytu
                     fresh.persona, fresh.state = self.data.persona, self.data.state
@@ -402,7 +399,7 @@ class SteamScreen(Screen):
             self.next_library = max(self.next_library, now + wait)
             self.next_status = max(self.next_status, now + wait)
         except Exception as e:  # noqa: BLE001
-            self.error = ScreenError("Błąd Steam", str(e)[:60])
+            self.error = ScreenError(_("Błąd Steam"), str(e)[:60])
             log.exception("Steam: nieoczekiwany błąd")
             self.next_library = self.next_status = now + 300
 
@@ -413,13 +410,14 @@ class SteamScreen(Screen):
     def summary(self) -> str:
         d = self.data
         if not d:
-            return f"brak danych ({self.error})" if self.error else "brak danych"
+            return _("brak danych ({err})", err=self.error) if self.error else _("brak danych")
         g = d.hero()
-        state = "gra teraz" if (d.playing_appid or d.playing_name) else STATES.get(d.state, "?").lower()
+        state = _("gra teraz") if (d.playing_appid or d.playing_name) else _(STATES.get(d.state, "?")).lower()
         if not g:
-            return f"{d.persona} ({state}), brak gier"
-        return (f"{d.persona} ({state}): {g.name} - 2 tyg. {fmt_hours(g.two_weeks_min)}, "
-                f"łącznie {fmt_hours(g.forever_min)}; biblioteka: {games_pl(d.library_count)}")
+            return f"{d.persona} ({state}), " + _("brak gier")
+        return f"{d.persona} ({state}): {g.name} - " + _(
+            "2 tyg. {a}, łącznie {b}; biblioteka: {c}", a=fmt_hours(g.two_weeks_min), b=fmt_hours(g.forever_min),
+            c=games_pl(d.library_count))
 
     def demo_states(self, now: datetime) -> dict:
         games = {
@@ -434,7 +432,7 @@ class SteamScreen(Screen):
         return {
             "gra-teraz": render_steam(playing, None, None, now),
             "ostatnio": render_steam(recent, None, None, now),
-            "brak-internetu": render_steam(recent2, ScreenError("Brak internetu"), None, now),
+            "brak-internetu": render_steam(recent2, ScreenError(_("Brak internetu")), None, now),
             "prywatny": render_steam(None, ScreenError(
-                "Profil prywatny", "Steam: Edytuj profil → Prywatność → Szczegóły gier: Publiczne"), None, now),
+                _("Profil prywatny"), _("Steam: Edytuj profil → Prywatność → Szczegóły gier: Publiczne")), None, now),
         }

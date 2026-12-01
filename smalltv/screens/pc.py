@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import List, Optional, Tuple
 
+from .. import i18n
+from ..i18n import _
 from ..core import (DIM, FAINT, Canvas, Field, Screen, draw_bar_row, draw_gauge, draw_header, draw_message,
                     draw_status, fmt_num, http_json, level_color, log, utcnow)
 
@@ -122,7 +124,7 @@ def lhm_sensors(tree: dict) -> List[Tuple[str, str, str, str, Optional[float]]]:
 
 def _pick(sensors, kind, stype, preferred: List[str], agg=max) -> Optional[float]:
     stypes = (stype,) if isinstance(stype, str) else tuple(stype)
-    cand = [(n, v) for k, _, t, n, v in sensors if k == kind and t in stypes and v is not None]
+    cand = [(n, v) for k, _u, t, n, v in sensors if k == kind and t in stypes and v is not None]
     for p in preferred:
         for n, v in cand:
             if n.lower() == p.lower():
@@ -131,12 +133,12 @@ def _pick(sensors, kind, stype, preferred: List[str], agg=max) -> Optional[float
         for n, v in cand:
             if p.lower() in n.lower():
                 return v
-    return agg(v for _, v in cand) if cand else None
+    return agg(v for _u, v in cand) if cand else None
 
 
 def parse_lhm(tree: dict) -> dict:
     s = lhm_sensors(tree)
-    gpu_names = [hw for k, hw, *_ in s if k == "gpu" and hw]
+    gpu_names = [hw for k, hw, *_u in s if k == "gpu" and hw]
     mem = ("smalldata", "data")
     mem_used = _pick(s, "gpu", mem, ["GPU Memory Used", "D3D Dedicated Memory Used"], agg=lambda x: None)
     mem_total = _pick(s, "gpu", mem, ["GPU Memory Total"], agg=lambda x: None)
@@ -263,8 +265,8 @@ class PcCollector:
     def _disk_label(self) -> str:
         d = str(self.disk)
         if os.name == "nt" and len(d) >= 2 and d[1] == ":":
-            return f"Dysk {d[0].upper()}:"
-        return "Dysk"
+            return _("Dysk {d}:", d=d[0].upper())
+        return _("Dysk")
 
 
 def _psutil_cpu_temp() -> Optional[float]:
@@ -305,9 +307,9 @@ def render_pc(st: Optional[PcStats], hostname: str, now: Optional[datetime] = No
         hint_missing_temp = sys.platform.startswith("win")
     now = now or utcnow()
     c = Canvas()
-    draw_header(c, "KOMPUTER", ACCENT, hostname[:12] if hostname else None)
+    draw_header(c, _("KOMPUTER"), ACCENT, hostname[:12] if hostname else None)
     if st is None or not st.sources:
-        draw_message(c, error or "Brak danych", "Zainstaluj psutil: py -m pip install psutil")
+        draw_message(c, error or _("Brak danych"), _("Zainstaluj psutil: py -m pip install psutil"))
         return c.finish()
 
     has_gpu = st.gpu_pct is not None or st.gpu_temp is not None
@@ -328,14 +330,14 @@ def render_pc(st: Optional[PcStats], hostname: str, now: Optional[datetime] = No
     if st.vram_total:
         rows.append(("VRAM", f"{_gb(st.vram_used)}/{_gb(st.vram_total, True)} GB", st.vram_pct))
     if st.disk_total and len(rows) < 2:
-        rows.append((st.disk_label or "Dysk", f"{_gb(st.disk_used)}/{_gb(st.disk_total, True)} GB", st.disk_pct))
+        rows.append((st.disk_label or _("Dysk"), f"{_gb(st.disk_used)}/{_gb(st.disk_total, True)} GB", st.disk_pct))
     for i, (label, detail, pct) in enumerate(rows[:2]):
         draw_bar_row(c, 183 + i * 20, label, pct, "—" if pct is None else f"{pct:.0f}%", detail=detail, bar_x1=136)
 
     if hint_missing_temp and st.cpu_temp is None:
-        draw_status(c, "temp. CPU: włącz LibreHardwareMonitor", DIM)
+        draw_status(c, _("temp. CPU: włącz LibreHardwareMonitor"), DIM)
     else:
-        draw_status(c, f"akt. {st.sampled_at.astimezone():%H:%M}", (88, 196, 145))
+        draw_status(c, _("akt. {t}", t=f"{st.sampled_at.astimezone():%H:%M}"), (88, 196, 145))
     return c.finish()
 
 
@@ -387,7 +389,7 @@ class PcScreen(Screen):
     def summary(self) -> str:
         s = self.stats
         if not s:
-            return "brak danych"
+            return _("brak danych")
         f = lambda v, u="%": "—" if v is None else f"{v:.0f}{u}"  # noqa: E731
         parts = [f"CPU {f(s.cpu_pct)} {f(s.cpu_temp, '°C')}"]
         if s.gpu_pct is not None or s.gpu_temp is not None:
@@ -397,14 +399,14 @@ class PcScreen(Screen):
             parts.append(f"VRAM {f(s.vram_pct)}")
         if s.disk_total:
             parts.append(f"{s.disk_label} {f(s.disk_pct)}")
-        return ", ".join(parts) + f"  [źródła: {', '.join(s.sources) or 'brak'}]"
+        return ", ".join(parts) + "  [" + _("źródła: {s}", s=", ".join(s.sources) or "—") + "]"
 
     def demo_states(self, now: datetime) -> dict:
-        ok = PcStats(23, 48, "RTX 4070", 8, 41, 1.2, 12, 15.1, 32, "Dysk C:", 412, 931,
+        ok = PcStats(23, 48, "RTX 4070", 8, 41, 1.2, 12, 15.1, 32, _("Dysk {d}:", d="C"), 412, 931,
                      ["psutil", "nvidia-smi", "LibreHardwareMonitor"], now)
-        hot = PcStats(91, 86, "RTX 4070", 99, 78, 10.8, 12, 26.3, 32, "Dysk C:", 870, 931,
+        hot = PcStats(91, 86, "RTX 4070", 99, 78, 10.8, 12, 26.3, 32, _("Dysk {d}:", d="C"), 870, 931,
                       ["psutil", "nvidia-smi", "LibreHardwareMonitor"], now)
-        bare = PcStats(37, None, None, None, None, None, None, 9.4, 16, "Dysk C:", 301, 476, ["psutil"], now)
+        bare = PcStats(37, None, None, None, None, None, None, 9.4, 16, _("Dysk {d}:", d="C"), 301, 476, ["psutil"], now)
         name = self.hostname.upper()
         return {"normalnie": render_pc(ok, name, now), "obciazenie": render_pc(hot, name, now),
                 "bez-temperatur": render_pc(bare, name, now, hint_missing_temp=True)}

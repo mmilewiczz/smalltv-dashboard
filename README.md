@@ -1,5 +1,9 @@
 # SmallTV Dashboard
 
+[English](#english) · [简体中文](#简体中文) · Polski
+
+![Wersja](https://img.shields.io/github/v/release/mmilewiczz/smalltv-dashboard?label=wersja) ![Licencja: MIT](https://img.shields.io/badge/licencja-MIT-green)
+
 Aplikacja dla Windows, która zamienia mały ekran **GeekMagic SmallTV Pro** w tablicę informacyjną na biurku. Działa w tle z ikoną przy zegarze i przełącza ekrany co kilkanaście sekund.
 
 | Ekran | Co pokazuje | Co trzeba ustawić |
@@ -47,7 +51,9 @@ Gotowe. Aplikacja działa w tle; jej ikona jest przy zegarze (może być schowan
 
 Kolor kropki na ikonie: 🟢 działa, 🟠 ostrzeżenie (np. nic do pokazania), 🔴 nie widzi ekranu, ⚪ wstrzymane. Po najechaniu myszą widać szczegóły.
 
-**Okno ustawień:** każdy ekran ma swoją zakładkę z opisem, polami, instrukcją „Jak to ustawić” z przyciskami do potrzebnych stron, a z prawej **podgląd** i przycisk **Pokaż teraz na SmallTV**. Kolejność ekranów i ich włączanie ustawisz w zakładce **Ogólne**.
+**Język i wygląd:** w zakładce **Ogólne** wybierzesz język (🇵🇱 polski, 🇬🇧 angielski, 🇨🇳 chiński uproszczony) i motyw okna (systemowy, jasny albo ciemny). Zmiana działa od razu, także na ekranie SmallTV i w menu ikony. Przy pierwszym uruchomieniu język dobiera się sam według ustawień Windows.
+
+**Okno ustawień:** każdy ekran ma swoją zakładkę z opisem, polami, instrukcją „Jak to ustawić” z przyciskami do potrzebnych stron, a z prawej **podgląd** i przycisk **Pokaż teraz na SmallTV**. Kolejność ekranów i ich włączanie ustawisz w zakładce **Ogólne**. Zakładka **O programie** pokazuje wersję, autora, licencję i linki do projektu.
 
 ## Konfiguracja poszczególnych ekranów
 
@@ -130,4 +136,32 @@ Struktura:
 - `smalltv/ui.py` (tkinter), `tray.py` (pystray), `server.py` (hooki, jedna kopia), `autostart.py`
 - `packaging/` – instalator Inno Setup i skrypt CI; `.github/workflows/build.yml` buduje `.exe` i instalator na Windows, a po tagu `v*` publikuje wydanie
 
-Font Inter: licencja SIL OFL 1.1 (`smalltv/assets/fonts/OFL.txt`).
+Tłumaczenia: teksty w kodzie są po polsku i przechodzą przez `_("…")` z `smalltv/i18n.py`; angielski i chiński są w `smalltv/i18n_data.py`. `python tools/i18n_keys.py` wypisuje wszystkie teksty, a test pilnuje, żeby każdy miał tłumaczenie. Nowy język to nowa kolumna w `i18n_data.py`, wpis w `LANGUAGES` i flaga w `theme.py`.
+
+## Autor i licencja
+
+Autor: **[mmilewiczz](https://github.com/mmilewiczz)**. Projekt jest otwarty, na licencji **[MIT](LICENSE)**: możesz go używać, zmieniać i rozpowszechniać, także komercyjnie, zachowując informację o autorze. Licencje użytych bibliotek i fontu: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Dane o powietrzu: [Open-Meteo](https://open-meteo.com) (CC BY 4.0).
+
+Zgłoszenia błędów i pomysły: [Issues](https://github.com/mmilewiczz/smalltv-dashboard/issues).
+
+---
+
+## English
+
+A Windows app that turns the **GeekMagic SmallTV Pro** desk display into an info board: Claude subscription limits, PC load and temperatures, now playing, news, Steam, calendar, countdown, air quality and GitHub, plus instant Claude Code alerts. It runs in the background with a tray icon and uses very little CPU and memory.
+
+1. Download **`SmallTV-Dashboard-Setup-….exe`** from [Releases](../../releases) and run it. If Windows SmartScreen warns you, click **More info → Run anyway** (the app isn't code-signed).
+2. In the settings window click **Find automatically**, then **Send test screen** and **Save and close**.
+3. Pick the language (English, Polish, Simplified Chinese) and the window theme (system, light, dark) in the **General** tab.
+
+The screen must be on the same Wi-Fi as the PC and in photo album mode. License: MIT, author [mmilewiczz](https://github.com/mmilewiczz).
+
+## 简体中文
+
+一款 Windows 应用，把 **GeekMagic SmallTV Pro** 桌面小屏幕变成信息看板：Claude 订阅限额、电脑负载与温度、正在播放、新闻、Steam、日历、倒计时、空气质量和 GitHub，并可即时显示 Claude Code 通知。它在后台运行，托盘中有图标，占用的 CPU 和内存极少。
+
+1. 从 [Releases](../../releases) 下载 **`SmallTV-Dashboard-Setup-….exe`** 并运行。如果 Windows SmartScreen 发出警告，请点击 **更多信息 → 仍要运行**（应用没有代码签名）。
+2. 在设置窗口中点击 **自动查找**，然后点击 **发送测试画面**，最后点击 **保存并关闭**。
+3. 在 **常规** 标签页中选择语言（简体中文、English、Polski）和窗口外观（跟随系统、浅色、深色）。
+
+屏幕必须与电脑连接同一个 Wi-Fi，并处于相册模式。许可证：MIT，作者 [mmilewiczz](https://github.com/mmilewiczz)。
