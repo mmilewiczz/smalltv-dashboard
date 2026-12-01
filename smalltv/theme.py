@@ -60,7 +60,7 @@ def apply(root, mode: str) -> Dict:
     style.configure("TFrame", background=p["bg"])
     style.configure("TLabel", background=p["bg"], foreground=p["fg"])
     style.configure("TNotebook", background=p["bg"], borderwidth=0, tabmargins=(2, 4, 2, 0))
-    style.configure("TNotebook.Tab", background=p["panel"], foreground=p["hint"], padding=(9, 4),
+    style.configure("TNotebook.Tab", background=p["panel"], foreground=p["hint"], padding=(6, 3),
                     bordercolor=p["border"])
     style.map("TNotebook.Tab", background=[("selected", p["bg"]), ("active", p["sel"])],
               foreground=[("selected", p["fg"]), ("active", p["fg"])])

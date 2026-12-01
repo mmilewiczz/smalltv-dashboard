@@ -99,8 +99,8 @@ class SettingsWindow:
 
         self.win = tk.Toplevel(app.root)
         self.win.title(_("{app} - ustawienia", app=APP_NAME))
-        self.win.geometry("980x720")
-        self.win.minsize(840, 580)
+        self.win.geometry("1100x720")
+        self.win.minsize(900, 580)
         self.win.configure(background=self.pal["bg"])
         try:
             self._icon = ImageTk.PhotoImage(icon_image("ok", 64))
