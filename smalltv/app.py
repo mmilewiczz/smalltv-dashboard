@@ -308,6 +308,16 @@ def selftest(report: Optional[str]) -> int:
     check("konfiguracja", lambda: (config.save(config.defaults()), sorted(config.load().keys()))[1][:5])
     check("ikona tray", lambda: __import__("smalltv.tray", fromlist=["icon_image"]).icon_image("warn").size)
     check("psutil", lambda: __import__("psutil").cpu_count())
+
+    def gif():
+        from PIL import Image
+        from .screens import gallery
+        fr = [Image.new("RGB", (320, 320), (i * 20, 80, 160)) for i in range(10)]
+        p = tmp / "test.gif"
+        fr[0].save(p, save_all=True, append_images=fr[1:], duration=80, loop=0)
+        data, ext, _p, _k = gallery.prepare(str(p), True, 100)
+        return f"{ext}, {len(data) // 1024} KB"
+    check("GIF (przygotowanie)", gif)
     if os.name == "nt":
         check("pystray", lambda: __import__("pystray").Icon.__module__)
         check("autostart (polecenie)", autostart.command)

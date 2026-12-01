@@ -11,6 +11,7 @@ Aplikacja dla Windows, która zamienia mały ekran **GeekMagic SmallTV Pro** w t
 | **Claude** | Zużycie limitów subskrypcji: sesja 5 h i tydzień, czas do resetu | Zalogowany Claude Code |
 | **Pogoda** | Temperatura, opis, opady w ciągu 12 h, prognoza na 3 dni | Miejscowość |
 | **Komputer** | Obciążenie i temperatury CPU/GPU, RAM, VRAM | Nic |
+| **Obrazki i GIF-y** | Twoje zdjęcia i animowane GIF-y (pliki, foldery, linki z Giphy) | Wybór plików |
 | **Teraz gra** | Okładka, tytuł i wykonawca z dowolnego odtwarzacza | Nic |
 | **Newsy** | Karuzela najnowszych nagłówków z RSS | Nic (domyślnie Polsat News) |
 | **Steam** | Ostatnio grana gra z okładką, godziny | Klucz Steam API |
@@ -78,6 +79,13 @@ Potem uruchom `claude`, zaloguj się kontem claude.ai i wpisz `/exit`. Claude Co
 Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a **temperaturę, obciążenie i pamięć karty graficznej** (NVIDIA, AMD, Intel) aplikacja czyta z Windows tak jak Menedżer zadań (Windows 10 2004 lub nowszy, aktualny sterownik).
 
 **Temperatura procesora** pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna ACPI). Większość laptopów go ma. Część komputerów stacjonarnych podaje tam tylko stałą atrapę (np. 27,8°C); aplikacja to rozpoznaje i wtedy pokazuje „— °C”. Dokładny odczyt rdzeni procesora wymaga w Windows sterownika jądra z uprawnieniami administratora, więc aplikacja go nie instaluje. Kto chce, może w *Zaawansowane* wpisać adres LibreHardwareMonitor (`http://127.0.0.1:8085/data.json`).
+
+### Obrazki i GIF-y
+W zakładce kliknij **Dodaj pliki…** albo **Dodaj folder…** (można też wkleić link do GIF-a, np. ze strony Giphy). Przy każdej kolejce tego ekranu pokazuje się następny obrazek. Aplikacja sama przycina wszystko do 240×240, a GIF-y zmniejsza (mniej kolorów i klatek) tak, żeby zmieściły się w pamięci ekranu. **GIF-y odtwarza sam SmallTV** - każdy jest wysyłany tylko raz, potem tylko przełączany, więc nie obciąża komputera ani Wi-Fi. Ekran ma ok. 1 MB pamięci, z czego na GIF-y zostaje ok. 600 KB: najlepiej sprawdzają się 2-4 krótkie GIF-y. Zdjęć może być dowolnie dużo.
+
+W zakładce **Powiadomienia Claude Code** możesz też wybrać GIF, który pokaże się zamiast planszy „Gotowe!”.
+
+Strumieniowanie obrazu na żywo (np. z gry) nie jest możliwe na fabrycznym firmwarze - ekran nie ma takiego trybu, a wysyłka jednej klatki trwa ok. sekundy.
 
 ### Pogoda
 Wpisz miejscowość (jeśli była wpisana przy „Powietrzu”, pogoda przejmie ją sama). Dane z Open-Meteo, bez klucza.

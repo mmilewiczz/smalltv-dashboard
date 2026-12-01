@@ -15,7 +15,8 @@ from ..i18n import _
 from ..core import DIM, FG, OK, WARN, Canvas, draw_header, draw_status, ellipsize, log, utcnow, wrap
 
 ACCENT = (217, 119, 87)
-ALERT_DEFAULTS = {"enabled": True, "on_stop": True, "on_notification": True, "seconds": 45, "port": 47812}
+ALERT_DEFAULTS = {"enabled": True, "on_stop": True, "on_notification": True, "seconds": 45, "port": 47812,
+                  "gif_stop": "", "gif_notification": "", "gif_max_kb": 300}
 HOOK_MARK = "smalltv-dashboard"
 
 # komunikaty Claude Code są po angielsku - tłumaczymy typowe frazy (tekst źródłowy angielski)

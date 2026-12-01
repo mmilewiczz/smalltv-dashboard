@@ -11,12 +11,12 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
 from . import core
-from .core import DeviceError, Screen, SmallTV, log, to_jpeg, utcnow
+from .core import DeviceError, Media, Screen, SmallTV, log, to_jpeg, utcnow
 from .i18n import _
 from .screens import BY_KEY
 from .screens.alert import AlertEvent, render_alert
 
-OUR_FILES = re.compile(r"(?:stv|smalltv)_[a-z0-9_]+\.jpg|claude_usage_[ab]\.jpg")
+OUR_FILES = re.compile(r"(?:stv|smalltv)_[a-z0-9_]+\.(?:jpg|gif)|claude_usage_[ab]\.jpg")
 
 
 @dataclass
@@ -54,6 +54,7 @@ class Engine(threading.Thread):
         self.pinned: Optional[Tuple[str, float]] = None
         # stan urządzenia
         self.slots: Dict[str, Slot] = {}
+        self.doomed: List[str] = []   # nasze pliki na ekranie do usunięcia (np. GIF-y wyrzucone z listy)
         self.shown: Optional[str] = None
         self.device_ready = False
         self.retry_at = 0.0
@@ -118,6 +119,12 @@ class Engine(threading.Thread):
         if cfg.get("language") != self.cfg.get("language"):
             self.screens = []  # nowy język - wszystko rysujemy od nowa
             self.slots.clear()
+        # zmieniona lista obrazków / GIF powiadomienia: stare pliki na ekranie do usunięcia (nowe wyślą się same)
+        for section in ("gallery", "alerts"):
+            if self.cfg and (cfg.get(section) or {}) != (self.cfg.get(section) or {}):
+                prefix = "gallery_" if section == "gallery" else "alert_"
+                for k in [k for k in self.slots if k.startswith(prefix)]:
+                    self.doomed.append(self.slots.pop(k).name)
         self.cfg = cfg
         screens: List[Screen] = []
         enabled = cfg.get("enabled") or {}
@@ -186,7 +193,8 @@ class Engine(threading.Thread):
         self.device_ready = True
         log.info("SmallTV %s gotowy (model: %s)", self.tv.address, model)
 
-    def _upload(self, key: str, data: bytes, digest: str, min_interval: float) -> Tuple[str, Optional[str]]:
+    def _upload(self, key: str, data: bytes, digest: str, min_interval: float,
+                ext: str = "jpg") -> Tuple[str, Optional[str]]:
         """Zwraca (plik do pokazania, plik do usunięcia po pokazaniu)."""
         assert self.tv
         now = time.time()
@@ -195,8 +203,8 @@ class Engine(threading.Thread):
             return slot.name, None
         if slot and min_interval and now - slot.ts < min_interval:
             return slot.name, None  # za wcześnie na kolejny zapis do pamięci flash
-        a, b = f"stv_{key}_a.jpg", f"stv_{key}_b.jpg"
-        name = slot.name if slot else a
+        a, b = f"stv_{key}_a.{ext}", f"stv_{key}_b.{ext}"
+        name = slot.name if slot and slot.name in (a, b) else a
         if name == self.shown:
             name = b if name == a else a  # wyświetlanego pliku nie nadpisujemy
         self.tv.upload(name, data)
@@ -209,17 +217,26 @@ class Engine(threading.Thread):
             return False
         if time.time() < self.retry_at:
             return False
-        data = to_jpeg(img)
+        if isinstance(img, Media):
+            data, ext = img.data, img.ext
+            if img.slot:
+                key = f"{key}_{re.sub(r'[^a-z0-9]', '', img.slot.lower())[:12]}"
+        else:
+            data, ext = to_jpeg(img), "jpg"
         digest = hashlib.sha1(data).hexdigest()
         try:
             if not self.device_ready:
                 self._setup_device()
-            name, old = self._upload(key, data, digest, min_interval)
+            name, old = self._upload(key, data, digest, min_interval, ext)
             if name != self.shown:
                 self.tv.show(name)
                 self.shown = name
             if old:
                 self.tv.delete(old)
+            while self.doomed:
+                n = self.doomed.pop()
+                if n != self.shown:
+                    self.tv.delete(n)
             self.failures = 0
             self._set_status("ok", _("Wyświetlam: {name}", name=label), label)
             return True
@@ -235,6 +252,9 @@ class Engine(threading.Thread):
 
     def _render(self, s: Screen):
         try:
+            m = s.render_media(utcnow())
+            if m is not None:
+                return m
             return s.render(utcnow())
         except Exception:  # noqa: BLE001
             log.exception("Błąd rysowania ekranu %s", s.key)
@@ -246,7 +266,13 @@ class Engine(threading.Thread):
         with self._lock:
             alert, pinned = self.alert, self.pinned
         if alert and now < alert[1]:
-            self._display("alert", _("powiadomienie Claude Code"), render_alert(alert[0]))
+            img = None
+            try:
+                from .screens.gallery import alert_media
+                img = alert_media(alert[0], self.cfg.get("alerts") or {})
+            except Exception:  # noqa: BLE001
+                log.exception("GIF powiadomienia")
+            self._display("alert", _("powiadomienie Claude Code"), img or render_alert(alert[0]))
             return max(1.0, min(alert[1] - now, rotate))
         if alert:
             with self._lock:
@@ -279,6 +305,8 @@ class Engine(threading.Thread):
                 img = self._render(s)
                 if img is not None:
                     self._display(s.key, _(BY_KEY[s.key].NAME), img, s.min_upload_interval)
+                    if isinstance(img, Media) and img.seconds:
+                        return max(5.0, float(img.seconds))
                 return rotate
         self._set_status("warn", _("Nic do pokazania (np. nic nie gra)"))
         return rotate

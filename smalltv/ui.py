@@ -6,7 +6,7 @@ import copy
 import threading
 import tkinter as tk
 import webbrowser
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
 from typing import TYPE_CHECKING, Dict, Optional, Tuple
 
@@ -34,7 +34,11 @@ ALERT_FIELDS = [
     Field("on_stop", "Gdy Claude skończy zadanie", "bool"),
     Field("on_notification", "Gdy Claude czeka na Twoją zgodę albo odpowiedź", "bool"),
     Field("seconds", "Jak długo pokazywać powiadomienie (sekundy)", "int", minimum=5, maximum=600),
+    Field("gif_stop", "GIF po zakończeniu zadania (opcjonalnie)", "file",
+          help="Zamiast planszy „Gotowe!” ekran odtworzy wybrany GIF albo obrazek. Puste = zwykła plansza."),
+    Field("gif_notification", "GIF, gdy Claude czeka na Ciebie (opcjonalnie)", "file"),
 ]
+IMAGE_TYPES = [("Obrazki i GIF-y", "*.gif *.jpg *.jpeg *.png *.webp *.bmp"), ("GIF", "*.gif")]
 UI_THEMES = [("system", "Systemowy"), ("light", "Jasny"), ("dark", "Ciemny")]
 COMPONENTS = [("Python", "PSF License"), ("Pillow", "MIT-CMU"), ("psutil", "BSD-3-Clause"), ("pystray", "LGPL-3.0"),
               ("PyWinRT", "MIT"), ("tzdata", "Apache-2.0"), ("Inter (font)", "SIL OFL 1.1"),
@@ -154,13 +158,31 @@ class SettingsWindow:
             ttk.Checkbutton(parent, text=_(f.label), variable=var).grid(row=row, column=0, columnspan=3,
                                                                         sticky="w", pady=3)
             w = var
-        elif f.kind == "lines":
+        elif f.kind in ("lines", "files"):
             ttk.Label(parent, text=_(f.label)).grid(row=row, column=0, columnspan=3, sticky="w", pady=(6, 2))
             row += 1
             txt = self._text_widget(parent)
             txt.insert("1.0", "\n".join(val or []))
             txt.grid(row=row, column=0, columnspan=3, sticky="we")
             w = txt
+            if f.kind == "files":
+                row += 1
+                bf = ttk.Frame(parent)
+                bf.grid(row=row, column=0, columnspan=3, sticky="w", pady=(4, 0))
+                ttk.Button(bf, text=_("Dodaj pliki…"), command=lambda t=txt: self._add_paths(t, False)).pack(side="left")
+                ttk.Button(bf, text=_("Dodaj folder…"), command=lambda t=txt: self._add_paths(t, True)).pack(
+                    side="left", padx=6)
+        elif f.kind == "file":
+            var = tk.StringVar(value=str(val or ""))
+            ttk.Label(parent, text=_(f.label)).grid(row=row, column=0, sticky="w", pady=3)
+            ttk.Entry(parent, textvariable=var, width=44).grid(row=row, column=1, sticky="we", padx=8)
+
+            def pick(v=var):
+                p = filedialog.askopenfilename(parent=self.win, filetypes=[(_(n), t) for n, t in IMAGE_TYPES])
+                if p:
+                    v.set(p)
+            ttk.Button(parent, text=_("Wybierz…"), command=pick).grid(row=row, column=2, sticky="w")
+            w = var
         elif f.kind == "int":
             var = tk.StringVar(value=str(val if val is not None else ""))
             ttk.Label(parent, text=_(f.label)).grid(row=row, column=0, sticky="w", pady=3)
@@ -181,8 +203,20 @@ class SettingsWindow:
             row += 1
         return row
 
+    def _add_paths(self, txt, folder: bool):
+        if folder:
+            p = filedialog.askdirectory(parent=self.win)
+            paths = [p] if p else []
+        else:
+            paths = list(filedialog.askopenfilenames(parent=self.win,
+                                                     filetypes=[(_(n), t) for n, t in IMAGE_TYPES]) or [])
+        cur = txt.get("1.0", "end").strip()
+        new = [p for p in paths if p and p not in cur.splitlines()]
+        if new:
+            txt.insert("end", ("\n" if cur else "") + "\n".join(new))
+
     def _value(self, f: Field, w):
-        if f.kind == "lines":
+        if f.kind in ("lines", "files"):
             return [ln.strip() for ln in w.get("1.0", "end").splitlines() if ln.strip()]
         if f.kind == "bool":
             return bool(w.get())

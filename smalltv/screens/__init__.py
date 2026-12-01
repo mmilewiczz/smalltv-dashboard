@@ -3,6 +3,7 @@
 from .air import AirScreen
 from .alert import ALERT_DEFAULTS
 from .calendar import CalendarScreen
+from .gallery import GalleryScreen
 from .claude import ClaudeScreen
 from .countdown import CountdownScreen
 from .github import GitHubScreen
@@ -13,7 +14,7 @@ from .steam import SteamScreen
 from .weather import WeatherScreen
 
 SCREEN_CLASSES = [ClaudeScreen, WeatherScreen, PcScreen, MediaScreen, NewsScreen, SteamScreen, CalendarScreen, CountdownScreen,
-                  AirScreen, GitHubScreen]
+                  AirScreen, GitHubScreen, GalleryScreen]
 BY_KEY = {cls.KEY: cls for cls in SCREEN_CLASSES}
 
 __all__ = ["SCREEN_CLASSES", "BY_KEY", "ALERT_DEFAULTS"]

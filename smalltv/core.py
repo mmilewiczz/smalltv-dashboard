@@ -420,7 +420,7 @@ class SmallTV:
         boundary = "----smalltvdashboard" + uuid.uuid4().hex
         head = (f"--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="file"; filename="{name}"\r\n'
-                "Content-Type: image/jpeg\r\n\r\n").encode()
+                f"Content-Type: {'image/gif' if name.lower().endswith('.gif') else 'image/jpeg'}\r\n\r\n").encode()
         body = head + data + f"\r\n--{boundary}--\r\n".encode()
         conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout * 3)
         status = None
@@ -532,12 +532,21 @@ class Field:
     """Opis jednego pola w oknie ustawień."""
     key: str
     label: str
-    kind: str = "text"          # text | password | int | bool | lines | choice
+    kind: str = "text"          # text | password | int | bool | lines | choice | file | files
     help: str = ""
     choices: List[str] = field(default_factory=list)
     minimum: int = 0
     maximum: int = 100000
     advanced: bool = False
+
+
+@dataclass
+class Media:
+    """Gotowy plik do wysłania na ekran (np. animowany GIF), zamiast obrazka rysowanego przez render()."""
+    data: bytes
+    ext: str = "jpg"                 # jpg | gif
+    slot: str = ""                   # własne miejsce w pamięci ekranu (plik wysyłany raz i potem tylko pokazywany)
+    seconds: Optional[float] = None  # ile pokazywać (None = jak inne ekrany)
 
 
 class Screen:
@@ -580,6 +589,10 @@ class Screen:
 
     def render(self, now: datetime) -> Image.Image:  # pragma: no cover - nadpisywane
         raise NotImplementedError
+
+    def render_media(self, now: datetime) -> Optional[Media]:
+        """Opcjonalnie: gotowy plik zamiast render() (silnik woła to najpierw)."""
+        return None
 
     def summary(self) -> str:
         return ""

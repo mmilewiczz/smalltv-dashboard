@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Testy bez sprzętu i bez internetu: wszystkie serwisy są udawane lokalnie.
 Uruchom:  python tests/test_app.py   (działa na Windows i Linuksie)."""
+import copy
 import io
 import json
 import os
@@ -117,8 +118,9 @@ class TvH(Base):
 
     def do_POST(self):
         raw = self.rfile.read(int(self.headers["Content-Length"]))
-        m = re.search(rb'filename="([^"]+)"\r\nContent-Type: image/jpeg\r\n\r\n(.*)\r\n--', raw, re.S)
-        name, data = m.group(1).decode(), m.group(2)
+        m = re.search(rb'filename="([^"]+)"\r\nContent-Type: (image/jpeg|image/gif)\r\n\r\n(.*)\r\n--', raw, re.S)
+        name, data = m.group(1).decode(), m.group(3)
+        TV.setdefault("types", {})[name] = m.group(2).decode()
         Image.open(io.BytesIO(data)).verify()
         TV["files"][name] = data
         TV["uploads"].append(name)
@@ -579,6 +581,61 @@ e2.apply_config(dict(config.defaults(), paused=True))
 time.sleep(0.5)
 ok(e2.status.state == "paused", "Silnik: pauza")
 e2.stop()
+
+# ============================================================ obrazki i GIF-y
+from PIL import ImageDraw  # noqa: E402
+from smalltv.screens import gallery as gal  # noqa: E402
+gdir = TMP / "gify"
+gdir.mkdir()
+_fr = []
+for i in range(40):
+    im = Image.new("RGB", (480, 360), (i * 6, 40, 200 - i * 4))
+    ImageDraw.Draw(im).ellipse((i * 9, 100, i * 9 + 140, 240), fill=(255, 255, 255))
+    _fr.append(im)
+_fr[0].save(gdir / "kot.gif", save_all=True, append_images=_fr[1:], duration=60, loop=0)
+Image.new("RGB", (1000, 600), (20, 160, 90)).save(gdir / "zdjecie.jpg")
+(gdir / "notatka.txt").write_text("x")
+ok(gal.expand_items([str(gdir), "https://giphy.com/gifs/cat-funny-JIX9t2j0ZTN9S", "# komentarz"]) ==
+   [str(gdir / "kot.gif"), str(gdir / "zdjecie.jpg"), "https://media.giphy.com/media/JIX9t2j0ZTN9S/giphy.gif"],
+   "Obrazki: folder, link Giphy, komentarze")
+_d, _ext, _prev, _k = gal.prepare(str(gdir / "kot.gif"), True, 120)
+with Image.open(io.BytesIO(_d)) as _im:
+    ok(_ext == "gif" and len(_d) <= 120 * 1024 * 1.15 and _im.size == (240, 240) and _im.n_frames >= 2
+       and _im.info.get("loop") == 0, f"Obrazki: GIF przycięty i zmniejszony ({len(_d) // 1024} KB, {_im.n_frames} kl.)")
+_d2, _ext2, _prev2, _k2 = gal.prepare(str(gdir / "zdjecie.jpg"), False, 300)
+ok(_ext2 == "jpg" and _prev2.size == (240, 240) and _prev2.getpixel((120, 5)) == (7, 7, 9),
+   "Obrazki: zdjęcie z czarnymi pasami (bez przycinania)")
+ok(gal.GalleryScreen.missing({}) and not gal.GalleryScreen.missing({"items": ["a.gif"]}), "Obrazki: brak listy")
+gb = gal.GalleryScreen({"items": [str(gdir / "brak.gif"), str(gdir / "zdjecie.jpg")]})
+gb.update()
+ok(gb.current and gb.current.ext == "jpg", "Obrazki: brakujący plik pominięty")
+
+tv2 = serve(TvH)
+TV.update(files={}, sets=[], deletes=[], uploads=[], down=False, quirk=None)
+cfg3 = config.defaults()
+cfg3["device_host"] = U(tv2).replace("http://", "")
+cfg3["enabled"] = {k: False for k in BY_KEY}
+cfg3["enabled"]["gallery"] = True
+cfg3["gallery"] = dict(cfg3["gallery"], items=[str(gdir / "kot.gif"), str(gdir / "zdjecie.jpg")], seconds=25)
+e3 = Engine(cfg3)
+e3._rebuild(cfg3)
+w1 = e3._step()
+gif_name = TV["uploads"][-1] if TV["uploads"] else ""
+ok(gif_name.endswith(".gif") and TV["types"].get(gif_name) == "image/gif" and TV["sets"][-1] == {"img": f"/image//{gif_name}"}
+   and w1 == 25, "Silnik: GIF wysłany jako .gif i pokazany przez ustawiony czas")
+e3._step()
+ok(TV["uploads"][-1].endswith(".jpg") and len(TV["uploads"]) == 2, "Silnik: potem zdjęcie jako JPG")
+e3._step()
+ok(len(TV["uploads"]) == 2 and TV["sets"][-1] == {"img": f"/image//{gif_name}"}, "Silnik: GIF nie jest wysyłany drugi raz")
+cfg4 = copy.deepcopy(cfg3)
+cfg4["gallery"]["items"] = [str(gdir / "zdjecie.jpg")]
+e3._rebuild(cfg4)
+e3._step()
+ok(gif_name in TV["deletes"] and gif_name not in TV["files"], "Silnik: usunięty z listy GIF znika z pamięci ekranu")
+from smalltv.screens.alert import AlertEvent as _AE  # noqa: E402
+ok(gal.alert_media(_AE("stop", "x"), {"gif_stop": str(gdir / "kot.gif")}).ext == "gif"
+   and gal.alert_media(_AE("notification", "x"), {"gif_stop": str(gdir / "kot.gif")}) is None,
+   "Powiadomienia: własny GIF po zakończeniu zadania")
 
 # ============================================================ wszystkie ekrany demo
 from smalltv.app import render_demos  # noqa: E402

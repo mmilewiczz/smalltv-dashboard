@@ -412,6 +412,59 @@ TR = {
     "Burza": {"en": "Thunderstorm", "zh": "雷雨"},
     "Burza z gradem": {"en": "Thunderstorm with hail", "zh": "雷雨伴冰雹"},
 
+    # ------------------------------------------------------------------ obrazki i GIF-y
+    "Obrazki i GIF-y": {"en": "Pictures & GIFs", "zh": "图片和 GIF"},
+    "OBRAZKI": {"en": "PICTURES", "zh": "图片"},
+    "Twoje zdjęcia i animowane GIF-y - z dysku, z folderu albo z internetu.": {
+        "en": "Your photos and animated GIFs - from your disk, a folder or the web.",
+        "zh": "你的照片和动图 GIF——来自硬盘、文件夹或网络。"},
+    "Za każdym razem, gdy przychodzi kolej tego ekranu, pokazuje się następny obrazek z listy.\nAnimowane GIF-y odtwarza sam SmallTV - aplikacja wysyła każdy tylko raz, potem tylko go przełącza.\nEkran ma mało pamięci (ok. 1 MB), dlatego najlepiej sprawdzają się 2-4 krótkie GIF-y.\nZdjęć może być dowolnie dużo - wysyłane są po kolei jako małe pliki JPG.": {
+        "en": "Each time this screen's turn comes, the next picture from the list is shown.\nThe SmallTV plays "
+              "animated GIFs by itself - the app sends each one only once and then just switches to it.\nThe screen "
+              "has little memory (about 1 MB), so 2-4 short GIFs work best.\nYou can have as many photos as you "
+              "like - they are sent one by one as small JPG files.",
+        "zh": "每次轮到此页面时，会显示列表中的下一张图片。\nSmallTV 会自行播放动图 GIF——应用只发送一次，之后只需切换。\n"
+              "屏幕内存很小（约 1 MB），因此 2-4 个简短的 GIF 效果最好。\n照片数量不限——它们会以小 JPG 文件逐张发送。"},
+    "Szukaj GIF-ów na Giphy": {"en": "Find GIFs on Giphy", "zh": "在 Giphy 上找 GIF"},
+    "Dodaj obrazki albo GIF-y": {"en": "Add pictures or GIFs", "zh": "请添加图片或 GIF"},
+    "Obrazki i GIF-y (jeden na linię: plik, folder albo link)": {
+        "en": "Pictures and GIFs (one per line: file, folder or link)", "zh": "图片和 GIF（每行一个：文件、文件夹或链接）"},
+    "Przycisk „Dodaj pliki…” niżej wpisze ścieżki za Ciebie. Folder = wszystkie obrazki w środku. Działają też linki do GIF-ów, np. ze strony Giphy.": {
+        "en": "The \"Add files…\" button below fills in the paths for you. A folder = all pictures inside. Links to "
+              "GIFs work too, e.g. from Giphy.",
+        "zh": "下方的“添加文件…”按钮会自动填写路径。文件夹 = 其中的所有图片。也支持 GIF 链接，例如来自 Giphy。"},
+    "Jak długo pokazywać jeden obrazek (sekundy, 0 = jak inne ekrany)": {
+        "en": "How long to show one picture (seconds, 0 = like other screens)", "zh": "每张图片显示时长（秒，0 = 与其他页面相同）"},
+    "Przycinaj do kwadratu (wyłączone = cały obrazek z czarnymi pasami)": {
+        "en": "Crop to a square (off = whole picture with black bars)", "zh": "裁剪为正方形（关闭 = 完整图片加黑边）"},
+    "Losowa kolejność": {"en": "Shuffle", "zh": "随机顺序"},
+    "Największy GIF na ekranie (KB)": {"en": "Largest GIF on the screen (KB)", "zh": "屏幕上 GIF 的最大大小（KB）"},
+    "Ekran ma ok. 1 MB na wszystkie pliki. Większe GIF-y aplikacja sama zmniejsza (mniej kolorów i klatek).": {
+        "en": "The screen has about 1 MB for all files. The app shrinks bigger GIFs by itself (fewer colors and frames).",
+        "zh": "屏幕所有文件共约 1 MB 空间。较大的 GIF 会被应用自动缩小（减少颜色和帧数）。"},
+    "Nie ma pliku": {"en": "File not found", "zh": "找不到文件"},
+    "Plik jest za duży": {"en": "File is too large", "zh": "文件太大"},
+    "Pusty GIF": {"en": "Empty GIF", "zh": "空的 GIF"},
+    "{n} plików, w tym GIF-ów: {g}": {"en": "{n} files, GIFs: {g}", "zh": "{n} 个文件，其中 GIF：{g}"},
+    "Nie mogę odczytać obrazka": {"en": "Can't read the picture", "zh": "无法读取图片"},
+    "Nie mogę wczytać obrazka": {"en": "Can't load the picture", "zh": "无法加载图片"},
+    "Brak obrazków": {"en": "No pictures", "zh": "没有图片"},
+    "Folder jest pusty albo pliki nie istnieją": {"en": "The folder is empty or the files don't exist",
+                                                  "zh": "文件夹为空或文件不存在"},
+    "teraz": {"en": "now", "zh": "当前"},
+    "GIF po zakończeniu zadania (opcjonalnie)": {"en": "GIF when a task is done (optional)", "zh": "任务完成时的 GIF（可选）"},
+    "Zamiast planszy „Gotowe!” ekran odtworzy wybrany GIF albo obrazek. Puste = zwykła plansza.": {
+        "en": "Instead of the \"Done!\" card the screen plays the chosen GIF or picture. Empty = the usual card.",
+        "zh": "屏幕将播放所选的 GIF 或图片，代替“完成！”提示。留空 = 普通提示。"},
+    "GIF, gdy Claude czeka na Ciebie (opcjonalnie)": {"en": "GIF when Claude is waiting for you (optional)",
+                                                       "zh": "Claude 等待你时的 GIF（可选）"},
+    "Dodaj pliki…": {"en": "Add files…", "zh": "添加文件…"},
+    "Dodaj folder…": {"en": "Add folder…", "zh": "添加文件夹…"},
+    "Wybierz…": {"en": "Choose…", "zh": "选择…"},
+    "GIF-y razem {kb} KB - ekran może ich nie pomieścić (ma ok. 600 KB wolnego)": {
+        "en": "GIFs total {kb} KB - the screen may not fit them (about 600 KB free)",
+        "zh": "GIF 共 {kb} KB——屏幕可能放不下（约 600 KB 可用）"},
+
     # ------------------------------------------------------------------ Steam
     "OFFLINE": {"en": "OFFLINE", "zh": "离线"},
     "ONLINE": {"en": "ONLINE", "zh": "在线"},
