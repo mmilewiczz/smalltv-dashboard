@@ -143,13 +143,15 @@ def _indicators(root, style, p: Dict):
     names = style.element_names()
     if "stv.Checkbutton.indicator" not in names:
         style.element_create("stv.Checkbutton.indicator", "image", im["cb_off"],
-                             ("disabled", im["cb_dis"]), ("selected", im["cb_on"]), border=0, sticky="")
+                             ("disabled", im["cb_dis"]), ("selected", im["cb_on"]), border=0, sticky="",
+                             padding=(0, 0, 6, 0))
         style.element_create("stv.Radiobutton.indicator", "image", im["rb_off"],
-                             ("disabled", im["rb_dis"]), ("selected", im["rb_on"]), border=0, sticky="")
+                             ("disabled", im["rb_dis"]), ("selected", im["rb_on"]), border=0, sticky="",
+                             padding=(0, 0, 6, 0))
     for w in ("Checkbutton", "Radiobutton"):
         style.layout("T" + w, [(w + ".padding", {"sticky": "nswe", "children": [
             (f"stv.{w}.indicator", {"side": "left", "sticky": ""}),
-            (w + ".focus", {"side": "left", "sticky": "w", "padding": (6, 0, 0, 0), "children": [
+            (w + ".focus", {"side": "left", "sticky": "w", "children": [
                 (w + ".label", {"sticky": "nswe"})]})]})])
 
 
