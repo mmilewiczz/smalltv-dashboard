@@ -72,6 +72,8 @@ def load(path: Optional[Path] = None) -> dict:
                 user = json.load(f)
             if isinstance(user, dict) and "language" not in user:
                 user["language"] = "pl"  # ustawienia z wersji 1.0 (była tylko po polsku) - zostaje polski
+            if isinstance(user, dict) and "weather" not in user and (user.get("air") or {}).get("city"):
+                user["weather"] = {"city": user["air"]["city"]}  # pogoda dla miasta wpisanego przy powietrzu
             return merge(defaults(), user)
         except (OSError, ValueError) as e:
             log.error("Nie mogę odczytać %s (%s) - używam domyślnych ustawień", path, e)

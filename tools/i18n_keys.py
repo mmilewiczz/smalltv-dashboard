@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parent.parent / "smalltv"
 CLASS_ATTRS = {"NAME", "DESCRIPTION", "HELP"}
 ERR_CLASSES = {"ScreenError", "DeviceError"}
 # słowniki/listy, których wartości idą przez _() dynamicznie
-DYN_NAMES = {"STATES", "BANDS", "CI_BADGE", "LABELS", "UI_THEMES"}
+DYN_NAMES = {"STATES", "BANDS", "CI_BADGE", "LABELS", "UI_THEMES", "CODES"}
+SKIP_FIRST = {"UI_THEMES", "CODES"}  # (kod, tekst)
 
 
 def const_str(n):
@@ -93,7 +94,7 @@ def collect(bare=None):
                         if isinstance(el, (ast.Tuple, ast.List)):
                             # (próg, etykieta, kolor) / (wartość, etykieta) - bierzemy teksty niebędące kodami
                             strs = [const_str(e) for e in el.elts if const_str(e) is not None]
-                            if tgt.id == "UI_THEMES":
+                            if tgt.id in SKIP_FIRST:
                                 strs = strs[1:]
                             for s in strs:
                                 add(s, node)

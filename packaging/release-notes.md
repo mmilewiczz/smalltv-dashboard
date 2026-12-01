@@ -1,16 +1,15 @@
-## Co nowego w 1.1
+## Co nowego w 1.2.0
 
-- **Języki:** polski, angielski i chiński uproszczony - z flagami w zakładce *Ogólne*. Tłumaczy się okno ustawień, menu ikony i wszystkie ekrany na SmallTV (chiński tekst ma własną czcionkę). Przy pierwszym uruchomieniu język dobiera się według Windows.
-- **Ciemny motyw** okna ustawień (albo jasny, albo zgodny z Windows), z ciemnym paskiem tytułu.
-- **Zakładka „O programie”**: wersja, autor (mmilewiczz), link do GitHuba, licencja i użyte składniki.
-- **Licencja MIT** - projekt jest w pełni otwarty.
-- Nowe gotowe źródła newsów: BBC News, BBC Technology, BBC 中文.
-- Instalator po polsku, angielsku (i chińsku, jeśli dostępny).
-- 1.1.1: dopracowany ciemny motyw (ptaszki w polach wyboru, ciemny pasek przewijania).
+- **Pogoda**: temperatura, opis, opady w najbliższych 12 godzinach i prognoza na 3 dni (Open-Meteo, bez klucza). Miejscowość wpisana przy „Powietrzu” przechodzi sama.
+- **Temperatury bez dodatkowych programów**: temperaturę, obciążenie i pamięć karty graficznej (NVIDIA, AMD, Intel) aplikacja czyta z Windows jak Menedżer zadań; temperaturę procesora ze strefy termicznej Windows (działa na większości laptopów; stałe atrapy z płyt głównych są odrzucane). LibreHardwareMonitor nie jest już potrzebny - zostaje tylko jako opcja.
+
+## Wcześniej (1.1)
+
+- Języki: polski, angielski, chiński uproszczony; ciemny motyw; zakładka „O programie”; licencja MIT.
 
 ## Jak zainstalować
 
-1. Pobierz **SmallTV-Dashboard-Setup-….exe** (niżej, w sekcji *Assets*) i uruchom. Ustawienia z wersji 1.0 zostają.
+1. Pobierz **SmallTV-Dashboard-Setup-….exe** (niżej, w sekcji *Assets*) i uruchom. Twoje ustawienia zostają.
 2. Jeśli Windows pokaże „System Windows ochronił ten komputer”, kliknij **Więcej informacji → Uruchom mimo to** (aplikacja nie ma płatnego podpisu cyfrowego).
 3. Po instalacji otworzy się okno ustawień: kliknij **Znajdź automatycznie**, potem **Zapisz i zamknij**.
 
@@ -20,6 +19,6 @@ Wersja przenośna (bez instalacji): **SmallTV-Dashboard-portable-….zip** - roz
 
 ---
 
-**English:** v1.1 adds English and Simplified Chinese (pick a flag in *General*), a dark theme, an *About* tab and the MIT license. Download the Setup .exe below; if SmartScreen warns you, click *More info → Run anyway*.
+**English:** v1.2.0 adds a weather screen (now, rain in the next 12 h, 3-day forecast) and reads GPU temperature/load/VRAM and the Windows thermal zone directly, so LibreHardwareMonitor is no longer needed.
 
-**简体中文：** v1.1 新增英文和简体中文界面（在“常规”中点击国旗切换）、深色主题、“关于”标签页以及 MIT 许可证。请下载下方的 Setup .exe；如 SmartScreen 发出警告，请点击“更多信息 → 仍要运行”。
+**简体中文：** v1.2.0 新增天气页面（当前天气、12 小时降水、3 天预报），并直接从 Windows 读取显卡温度/负载/显存和热区温度，不再需要 LibreHardwareMonitor。

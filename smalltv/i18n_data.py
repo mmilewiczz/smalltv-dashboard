@@ -342,16 +342,6 @@ TR = {
     "Komputer": {"en": "Computer", "zh": "电脑"},
     "Obciążenie i temperatury: CPU, GPU, RAM, VRAM albo dysk.": {"en": "Load and temperatures: CPU, GPU, RAM, VRAM or disk.",
                                                                  "zh": "负载和温度：CPU、GPU、内存、显存或磁盘。"},
-    "Obciążenie CPU, RAM i dysk działają od razu, kartę NVIDIA aplikacja wykrywa sama.\nTemperatura procesora (i kart AMD/Intel): Windows nie udostępnia jej bez dodatkowego programu.\n1. Pobierz LibreHardwareMonitor (przycisk niżej), rozpakuj i uruchom jako administrator.\n2. W menu Options zaznacz: Remote Web Server → Run, Run On Windows Startup, Start Minimized.\nJeśli Zapora Windows zapyta o dostęp do sieci, możesz odmówić - połączenie jest lokalne.": {
-        "en": "CPU load, RAM and disk work right away; NVIDIA cards are detected automatically.\nCPU temperature (and "
-              "AMD/Intel GPUs): Windows doesn't expose it without an extra program.\n1. Download LibreHardwareMonitor "
-              "(button below), unzip it and run it as administrator.\n2. In the Options menu tick: Remote Web Server → "
-              "Run, Run On Windows Startup, Start Minimized.\nIf Windows Firewall asks about network access you can "
-              "decline - the connection is local.",
-        "zh": "CPU 负载、内存和磁盘可直接使用；NVIDIA 显卡会自动识别。\nCPU 温度（以及 AMD/Intel 显卡）：Windows 需要额外程序才能读取。\n"
-              "1. 下载 LibreHardwareMonitor（下方按钮），解压后以管理员身份运行。\n2. 在 Options 菜单中勾选：Remote Web Server → "
-              "Run、Run On Windows Startup、Start Minimized。\n如果 Windows 防火墙询问网络访问，可以拒绝——连接是本地的。"},
-    "Pobierz LibreHardwareMonitor": {"en": "Download LibreHardwareMonitor", "zh": "下载 LibreHardwareMonitor"},
     "Dysk": {"en": "Disk", "zh": "磁盘"},
     "KOMPUTER": {"en": "COMPUTER", "zh": "电脑"},
     "Nazwa w rogu ekranu (puste = nazwa komputera)": {"en": "Name in the corner (empty = computer name)",
@@ -360,13 +350,67 @@ TR = {
     "Np. D:\\ - widoczny, gdy brak danych o karcie graficznej.": {
         "en": "E.g. D:\\ - shown when there's no graphics card data.", "zh": "例如 D:\\——在没有显卡数据时显示。"},
     "Odczytuj kartę NVIDIA (nvidia-smi)": {"en": "Read the NVIDIA card (nvidia-smi)", "zh": "读取 NVIDIA 显卡（nvidia-smi）"},
-    "Adres LibreHardwareMonitor": {"en": "LibreHardwareMonitor address", "zh": "LibreHardwareMonitor 地址"},
     "Dysk {d}:": {"en": "Disk {d}:", "zh": "磁盘 {d}:"},
     "Zainstaluj psutil: py -m pip install psutil": {"en": "Install psutil: py -m pip install psutil",
                                                     "zh": "请安装 psutil：py -m pip install psutil"},
-    "temp. CPU: włącz LibreHardwareMonitor": {"en": "CPU temp: start LibreHardwareMonitor",
-                                              "zh": "CPU 温度：请启动 LibreHardwareMonitor"},
     "źródła: {s}": {"en": "sources: {s}", "zh": "来源：{s}"},
+
+    "Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a temperaturę, obciążenie\ni pamięć karty graficznej (NVIDIA, AMD, Intel) aplikacja czyta z Windows, tak jak Menedżer zadań.\nTemperatura procesora pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna).\nWiększość laptopów go ma; część komputerów stacjonarnych podaje tam tylko stałą atrapę -\nwtedy zamiast temperatury CPU widać „— °C”. Dokładny odczyt rdzeni wymaga w Windows sterownika\nz uprawnieniami administratora; jeśli go chcesz, wpisz w „Zaawansowane” adres LibreHardwareMonitor.": {
+        "en": "Nothing to install. CPU load, RAM and disk work right away, and the app reads graphics card temperature,\n"
+              "load and memory (NVIDIA, AMD, Intel) from Windows, just like Task Manager.\nCPU temperature comes from "
+              "the sensor Windows exposes by itself (thermal zone).\nMost laptops have it; some desktops only report a "
+              "fixed placeholder there -\nthen the CPU temperature shows as \"— °C\". Reading the cores precisely needs a "
+              "driver with\nadministrator rights on Windows; if you want that, enter a LibreHardwareMonitor address under "
+              "\"Advanced\".",
+        "zh": "无需安装任何程序。CPU 负载、内存和磁盘可直接使用；显卡（NVIDIA、AMD、Intel）的温度、负载和显存\n由应用像任务管理器一样从 "
+              "Windows 读取。\nCPU 温度来自 Windows 自带的传感器（热区）。\n大多数笔记本电脑都有；部分台式机只提供固定的占位值——\n"
+              "这时 CPU 温度显示为“— °C”。在 Windows 上精确读取核心温度需要\n具有管理员权限的驱动；如需此功能，请在“高级”中填写 "
+              "LibreHardwareMonitor 地址。"},
+    "Adres LibreHardwareMonitor (opcjonalnie)": {"en": "LibreHardwareMonitor address (optional)",
+                                                 "zh": "LibreHardwareMonitor 地址（可选）"},
+    "Puste = nie używaj. Np. http://127.0.0.1:8085/data.json": {
+        "en": "Empty = don't use. E.g. http://127.0.0.1:8085/data.json", "zh": "留空 = 不使用。例如 http://127.0.0.1:8085/data.json"},
+    "temp. CPU: Windows jej nie udostępnia": {"en": "CPU temp: not exposed by Windows", "zh": "CPU 温度：Windows 未提供"},
+
+    # ------------------------------------------------------------------ pogoda
+    "Pogoda": {"en": "Weather", "zh": "天气"},
+    "POGODA": {"en": "WEATHER", "zh": "天气"},
+    "Pogoda teraz, opady w najbliższych godzinach i prognoza na 3 dni.": {
+        "en": "Current weather, rain in the coming hours and a 3-day forecast.", "zh": "当前天气、未来几小时降水及 3 天预报。"},
+    "Prognoza z Open-Meteo (modele krajowych służb meteorologicznych), bez klucza i rejestracji.\nStopka pokazuje, czy w ciągu 12 godzin spodziewać się deszczu albo śniegu.": {
+        "en": "Forecast from Open-Meteo (national weather service models), no key or sign-up needed.\nThe footer shows "
+              "whether rain or snow is expected within 12 hours.",
+        "zh": "预报来自 Open-Meteo（各国气象部门的模型），无需密钥或注册。\n底部显示 12 小时内是否会有雨或雪。"},
+    "Stopnie Fahrenheita i mph": {"en": "Fahrenheit and mph", "zh": "华氏度和英里/小时"},
+    "bez opadów przez 12 h": {"en": "no rain for 12 h", "zh": "12 小时内无降水"},
+    "opady przez najbliższe godziny": {"en": "rain for the next few hours", "zh": "未来几小时有降水"},
+    "opady do ok. {h}:00": {"en": "rain until ~{h}:00", "zh": "降水持续到约 {h}:00"},
+    "{what} ok. {h}:00 ({p}%)": {"en": "{what} ~{h}:00 ({p}%)", "zh": "约 {h}:00 有{what}（{p}%）"},
+    "opady": {"en": "rain", "zh": "降水"},
+    "śnieg": {"en": "snow", "zh": "降雪"},
+    "odczuwalna {t}": {"en": "feels like {t}", "zh": "体感 {t}"},
+    "wiatr {v} {u}": {"en": "wind {v} {u}", "zh": "风速 {v} {u}"},
+    "Bezchmurnie": {"en": "Clear", "zh": "晴"},
+    "Przeważnie pogodnie": {"en": "Mostly clear", "zh": "大部晴朗"},
+    "Częściowe zachmurzenie": {"en": "Partly cloudy", "zh": "多云间晴"},
+    "Pochmurno": {"en": "Overcast", "zh": "阴"},
+    "Mgła": {"en": "Fog", "zh": "雾"},
+    "Szadź i mgła": {"en": "Freezing fog", "zh": "冻雾"},
+    "Mżawka": {"en": "Drizzle", "zh": "毛毛雨"},
+    "Gęsta mżawka": {"en": "Heavy drizzle", "zh": "较强毛毛雨"},
+    "Marznąca mżawka": {"en": "Freezing drizzle", "zh": "冻毛毛雨"},
+    "Słaby deszcz": {"en": "Light rain", "zh": "小雨"},
+    "Deszcz": {"en": "Rain", "zh": "中雨"},
+    "Ulewa": {"en": "Heavy rain", "zh": "大雨"},
+    "Marznący deszcz": {"en": "Freezing rain", "zh": "冻雨"},
+    "Słaby śnieg": {"en": "Light snow", "zh": "小雪"},
+    "Śnieg": {"en": "Snow", "zh": "中雪"},
+    "Intensywny śnieg": {"en": "Heavy snow", "zh": "大雪"},
+    "Ziarna śniegu": {"en": "Snow grains", "zh": "米雪"},
+    "Przelotny deszcz": {"en": "Rain showers", "zh": "阵雨"},
+    "Przelotny śnieg": {"en": "Snow showers", "zh": "阵雪"},
+    "Burza": {"en": "Thunderstorm", "zh": "雷雨"},
+    "Burza z gradem": {"en": "Thunderstorm with hail", "zh": "雷雨伴冰雹"},
 
     # ------------------------------------------------------------------ Steam
     "OFFLINE": {"en": "OFFLINE", "zh": "离线"},

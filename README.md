@@ -9,7 +9,8 @@ Aplikacja dla Windows, która zamienia mały ekran **GeekMagic SmallTV Pro** w t
 | Ekran | Co pokazuje | Co trzeba ustawić |
 |---|---|---|
 | **Claude** | Zużycie limitów subskrypcji: sesja 5 h i tydzień, czas do resetu | Zalogowany Claude Code |
-| **Komputer** | Obciążenie i temperatury CPU/GPU, RAM, VRAM | Nic (temperatura CPU: LibreHardwareMonitor) |
+| **Pogoda** | Temperatura, opis, opady w ciągu 12 h, prognoza na 3 dni | Miejscowość |
+| **Komputer** | Obciążenie i temperatury CPU/GPU, RAM, VRAM | Nic |
 | **Teraz gra** | Okładka, tytuł i wykonawca z dowolnego odtwarzacza | Nic |
 | **Newsy** | Karuzela najnowszych nagłówków z RSS | Nic (domyślnie Polsat News) |
 | **Steam** | Ostatnio grana gra z okładką, godziny | Klucz Steam API |
@@ -74,7 +75,12 @@ $env:Path += ";$env:USERPROFILE\.local\bin"
 Potem uruchom `claude`, zaloguj się kontem claude.ai i wpisz `/exit`. Claude Code nie musi być włączony. Aplikacja korzysta tylko z zapisanego logowania i w razie potrzeby sama je odświeża (da się to wyłączyć w ustawieniach). Nie używaj `claude setup-token`, bo taki token nie ma uprawnienia do odczytu limitów.
 
 ### Komputer
-Obciążenie CPU, RAM, dysk i karta NVIDIA działają od razu. **Temperatura procesora** (i kart AMD/Intel) wymaga darmowego programu **LibreHardwareMonitor**: uruchom go jako administrator i w menu *Options* zaznacz *Remote Web Server → Run*, *Run On Windows Startup* oraz *Start Minimized*.
+Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a **temperaturę, obciążenie i pamięć karty graficznej** (NVIDIA, AMD, Intel) aplikacja czyta z Windows tak jak Menedżer zadań (Windows 10 2004 lub nowszy, aktualny sterownik).
+
+**Temperatura procesora** pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna ACPI). Większość laptopów go ma. Część komputerów stacjonarnych podaje tam tylko stałą atrapę (np. 27,8°C); aplikacja to rozpoznaje i wtedy pokazuje „— °C”. Dokładny odczyt rdzeni procesora wymaga w Windows sterownika jądra z uprawnieniami administratora, więc aplikacja go nie instaluje. Kto chce, może w *Zaawansowane* wpisać adres LibreHardwareMonitor (`http://127.0.0.1:8085/data.json`).
+
+### Pogoda
+Wpisz miejscowość (jeśli była wpisana przy „Powietrzu”, pogoda przejmie ją sama). Dane z Open-Meteo, bez klucza.
 
 ### Newsy
 Domyślnie Polsat News. W zakładce możesz dodać gotowe źródła z listy albo wkleić adres RSS dowolnego serwisu (format `Nazwa | adres`).
@@ -106,7 +112,7 @@ Jeden proces, który przez większość czasu śpi. Dane są pobierane tylko tu�
 | Ekran pokazuje zegar zamiast obrazków | Przełącz SmallTV na album zdjęć przyciskiem na obudowie. W panelu www ekranu wyłącz autoodtwarzanie albumu. |
 | Claude: „Brak logowania” / „Sesja wygasła” | Uruchom `claude` i zaloguj się ponownie. |
 | Steam: „Profil prywatny” | Ustaw „Szczegóły gier: Publiczne”. |
-| Brak temperatury CPU | Uruchom LibreHardwareMonitor z włączonym Remote Web Server. |
+| Brak temperatury CPU („— °C”) | Twój komputer nie udostępnia jej w Windows bez sterownika. Temperatura karty graficznej działa niezależnie. Opcjonalnie: LibreHardwareMonitor (zob. „Komputer”). |
 | Coś innego | Ikona przy zegarze → *Otwórz folder z logami* → plik `app.log`. |
 
 ## Ograniczenia
@@ -148,7 +154,7 @@ Zgłoszenia błędów i pomysły: [Issues](https://github.com/mmilewiczz/smalltv
 
 ## English
 
-A Windows app that turns the **GeekMagic SmallTV Pro** desk display into an info board: Claude subscription limits, PC load and temperatures, now playing, news, Steam, calendar, countdown, air quality and GitHub, plus instant Claude Code alerts. It runs in the background with a tray icon and uses very little CPU and memory.
+A Windows app that turns the **GeekMagic SmallTV Pro** desk display into an info board: Claude subscription limits, weather, PC load and temperatures (no extra software needed), now playing, news, Steam, calendar, countdown, air quality and GitHub, plus instant Claude Code alerts. It runs in the background with a tray icon and uses very little CPU and memory.
 
 1. Download **`SmallTV-Dashboard-Setup-….exe`** from [Releases](../../releases) and run it. If Windows SmartScreen warns you, click **More info → Run anyway** (the app isn't code-signed).
 2. In the settings window click **Find automatically**, then **Send test screen** and **Save and close**.

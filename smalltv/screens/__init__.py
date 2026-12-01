@@ -10,8 +10,9 @@ from .media import MediaScreen
 from .news import NewsScreen
 from .pc import PcScreen
 from .steam import SteamScreen
+from .weather import WeatherScreen
 
-SCREEN_CLASSES = [ClaudeScreen, PcScreen, MediaScreen, NewsScreen, SteamScreen, CalendarScreen, CountdownScreen,
+SCREEN_CLASSES = [ClaudeScreen, WeatherScreen, PcScreen, MediaScreen, NewsScreen, SteamScreen, CalendarScreen, CountdownScreen,
                   AirScreen, GitHubScreen]
 BY_KEY = {cls.KEY: cls for cls in SCREEN_CLASSES}
 

@@ -2,10 +2,11 @@
 """Ekran: obciążenie i temperatury komputera (CPU, GPU, RAM, VRAM, dysk).
 
 Źródła danych (wszystko lokalnie, nic nie wychodzi do internetu):
-  * psutil                  - obciążenie CPU, RAM, dysk (wymagane: py -m pip install psutil)
-  * nvidia-smi              - karta NVIDIA: obciążenie, temperatura, VRAM (instaluje się ze sterownikiem)
-  * LibreHardwareMonitor    - temperatura CPU i kart AMD/Intel; włącz Options -> Remote Web Server -> Run
-                              (Windows nie udostępnia temperatury CPU bez takiego programu)
+  * psutil                  - obciążenie CPU, RAM, dysk
+  * Windows (winsensors.py) - karta graficzna: temperatura, obciążenie, VRAM; temperatura ze stref
+                              termicznych ACPI - bez dodatkowych programów i bez administratora
+  * nvidia-smi              - zapas dla kart NVIDIA, gdy Windows nie podaje temperatury
+  * LibreHardwareMonitor    - opcjonalnie, dokładna temperatura rdzeni CPU (jeśli ktoś go używa)
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ from .. import i18n
 from ..i18n import _
 from ..core import (DIM, FAINT, Canvas, Field, Screen, draw_bar_row, draw_gauge, draw_header, draw_message,
                     draw_status, fmt_num, http_json, level_color, log, utcnow)
+from ..winsensors import WindowsSensors
 
 try:
     import psutil  # type: ignore
@@ -194,12 +196,19 @@ def parse_nvidia_smi(out: str) -> Optional[dict]:
 class PcCollector:
     def __init__(self, cfg: dict):
         self.disk = cfg.get("disk") or ("C:\\" if os.name == "nt" else "/")
-        self.lhm_url = cfg.get("lhm_url", "http://127.0.0.1:8085/data.json")
+        self.lhm_url = cfg.get("lhm_url", "")
         self.use_nvidia = cfg.get("nvidia_smi", True)
         self._smi = _nvidia_smi_path() if self.use_nvidia else None
         self._smi_off_until = 0.0
         self._lhm_off_until = 0.0
         self.lhm_ok = False
+        self.win: Optional[WindowsSensors] = None
+        if sys.platform.startswith("win"):
+            try:
+                self.win = WindowsSensors()
+                log.info("Czujniki Windows: %s", "; ".join(self.win.notes))
+            except Exception:  # noqa: BLE001
+                log.exception("Czujniki Windows")
         self._primed = False
         if psutil:
             psutil.cpu_percent(None)  # pierwszy pomiar startuje licznik
@@ -249,16 +258,30 @@ class PcCollector:
                 pass
             if not sys.platform.startswith("win"):
                 st.cpu_temp = _psutil_cpu_temp()
-        nv = self._nvidia()
-        if nv:
-            st.sources.append("nvidia-smi")
-            for k, v in nv.items():
-                setattr(st, k, v)
+        if self.win:
+            try:
+                w = self.win.read(st.cpu_pct)
+            except Exception:  # noqa: BLE001
+                log.exception("Czujniki Windows")
+                w = {}
+            if w:
+                st.sources.append("Windows")
+                for k, v in w.items():
+                    setattr(st, k, v)
+        if st.gpu_temp is None:  # Windows nie podał temperatury karty - spróbuj nvidia-smi
+            nv = self._nvidia()
+            if nv:
+                st.sources.append("nvidia-smi")
+                for k, v in nv.items():
+                    if v is not None and getattr(st, k) is None:
+                        setattr(st, k, v)
         lhm = self._lhm()
         if lhm:
             st.sources.append("LibreHardwareMonitor")
             for k, v in lhm.items():
-                if v is not None and getattr(st, k) is None:
+                if v is None:
+                    continue
+                if k == "cpu_temp" or getattr(st, k) is None:  # LHM zna temperaturę rdzeni - jest dokładniejszy
                     setattr(st, k, v)
         return st
 
@@ -335,7 +358,7 @@ def render_pc(st: Optional[PcStats], hostname: str, now: Optional[datetime] = No
         draw_bar_row(c, 183 + i * 20, label, pct, "—" if pct is None else f"{pct:.0f}%", detail=detail, bar_x1=136)
 
     if hint_missing_temp and st.cpu_temp is None:
-        draw_status(c, _("temp. CPU: włącz LibreHardwareMonitor"), DIM)
+        draw_status(c, _("temp. CPU: Windows jej nie udostępnia"), DIM)
     else:
         draw_status(c, _("akt. {t}", t=f"{st.sampled_at.astimezone():%H:%M}"), (88, 196, 145))
     return c.finish()
@@ -348,20 +371,22 @@ class PcScreen(Screen):
     KEY = "pc"
     NAME = "Komputer"
     DESCRIPTION = "Obciążenie i temperatury: CPU, GPU, RAM, VRAM albo dysk."
-    DEFAULTS = {"disk": "", "lhm_url": "http://127.0.0.1:8085/data.json", "nvidia_smi": True, "name": "",
+    DEFAULTS = {"disk": "", "lhm_url": "", "nvidia_smi": True, "name": "",
                 "update_seconds": 2}
     FIELDS = [
         Field("name", "Nazwa w rogu ekranu (puste = nazwa komputera)"),
         Field("disk", "Dysk do pokazania (puste = C:\\)", help="Np. D:\\ - widoczny, gdy brak danych o karcie graficznej."),
-        Field("nvidia_smi", "Odczytuj kartę NVIDIA (nvidia-smi)", "bool"),
-        Field("lhm_url", "Adres LibreHardwareMonitor", advanced=True),
+        Field("nvidia_smi", "Odczytuj kartę NVIDIA (nvidia-smi)", "bool", advanced=True),
+        Field("lhm_url", "Adres LibreHardwareMonitor (opcjonalnie)", advanced=True,
+              help="Puste = nie używaj. Np. http://127.0.0.1:8085/data.json"),
     ]
-    HELP = ("Obciążenie CPU, RAM i dysk działają od razu, kartę NVIDIA aplikacja wykrywa sama.\n"
-            "Temperatura procesora (i kart AMD/Intel): Windows nie udostępnia jej bez dodatkowego programu.\n"
-            "1. Pobierz LibreHardwareMonitor (przycisk niżej), rozpakuj i uruchom jako administrator.\n"
-            "2. W menu Options zaznacz: Remote Web Server → Run, Run On Windows Startup, Start Minimized.\n"
-            "Jeśli Zapora Windows zapyta o dostęp do sieci, możesz odmówić - połączenie jest lokalne.")
-    LINKS = [("Pobierz LibreHardwareMonitor", "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases")]
+    HELP = ("Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a temperaturę, obciążenie\n"
+            "i pamięć karty graficznej (NVIDIA, AMD, Intel) aplikacja czyta z Windows, tak jak Menedżer zadań.\n"
+            "Temperatura procesora pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna).\n"
+            "Większość laptopów go ma; część komputerów stacjonarnych podaje tam tylko stałą atrapę -\n"
+            "wtedy zamiast temperatury CPU widać „— °C”. Dokładny odczyt rdzeni wymaga w Windows sterownika\n"
+            "z uprawnieniami administratora; jeśli go chcesz, wpisz w „Zaawansowane” adres LibreHardwareMonitor.")
+    LINKS = []
     min_upload_interval = 30.0
 
     def __init__(self, cfg: Optional[dict] = None):

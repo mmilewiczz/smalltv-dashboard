@@ -334,6 +334,18 @@ def selftest(report: Optional[str]) -> int:
         check("muzyka (winrt)", media)
         check("strefy czasowe", lambda: str(__import__("zoneinfo").ZoneInfo("Europe/Warsaw")))
 
+        def sensors():
+            import time as _t
+            from .winsensors import WindowsSensors
+            w = WindowsSensors()
+            probe = w.kmt.probe() if w.kmt else []
+            _t.sleep(1)
+            r = w.read(10)
+            zones = w.thermal_zones()
+            w.close()
+            return f"{'; '.join(w.notes)}; {' '.join(probe)}; strefy={zones}; odczyt={r}"
+        check("czujniki Windows", sensors)
+
     def ui():
         import tkinter as tk
         app = App(background=True)

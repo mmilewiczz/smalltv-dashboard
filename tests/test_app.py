@@ -229,6 +229,23 @@ class AirH(Base):
             times = [(now + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(-2, 20)]
             return self.send(200, {"current": {"european_aqi": 34, "pm2_5": 14.2, "pm10": 22.0},
                                    "hourly": {"time": times, "european_aqi": [30 + h for h in range(len(times))]}})
+        if self.p == "/forecast":
+            off = 3600  # strefa miejsca: UTC+1, czasy w odpowiedzi są lokalne dla miejsca
+            loc = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0) + timedelta(seconds=off)
+            times = [(loc + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(-2, 24)]
+            rain = [h >= 3 for h in range(-2, 24)]
+            days = [(loc.date() + timedelta(days=i)).isoformat() for i in range(5)]
+            imperial = self.q.get("temperature_unit") == "fahrenheit"
+            return self.send(200, {
+                "utc_offset_seconds": off,
+                "current": {"temperature_2m": 39.5 if imperial else 4.2, "apparent_temperature": 0.6,
+                            "relative_humidity_2m": 85, "weather_code": 3, "wind_speed_10m": 17, "is_day": 1},
+                "hourly": {"time": times, "temperature_2m": [4] * len(times),
+                           "precipitation_probability": [80 if r else 5 for r in rain],
+                           "precipitation": [0.9 if r else 0 for r in rain],
+                           "weather_code": [61 if r else 3 for r in rain]},
+                "daily": {"time": days, "weather_code": [3, 61, 71, 2, 0], "temperature_2m_max": [6, 5, -1, 2, 4],
+                          "temperature_2m_min": [1, 1, -6, -4, -2], "precipitation_probability_max": [90, 80, 60, 10, 0]}})
         self.send(404, {})
 
 
@@ -240,6 +257,7 @@ os.environ.update({
     "CLAUDE_SMALLTV_TOKEN_URL": U(claude_s) + "/v1/oauth/token",
     "CLAUDE_SMALLTV_STEAM_API": U(steam_s), "CLAUDE_SMALLTV_STEAM_STORE": U(steam_s),
     "SMALLTV_GITHUB_API": U(gh_s), "SMALLTV_GEOCODE_API": U(air_s) + "/geo", "SMALLTV_AIR_API": U(air_s) + "/air",
+    "SMALLTV_WEATHER_API": U(air_s) + "/forecast",
 })
 
 bindir = TMP / "bin"
@@ -277,7 +295,7 @@ cfg = config.defaults()
 ok(cfg["order"][0] == "claude" and set(cfg["enabled"]) == set(BY_KEY), "config: domyślne ustawienia")
 merged = config.merge(config.defaults(), {"order": ["steam", "nieznany"], "pc": {"disk": "D:\\"}, "_x": 1})
 ok(merged["order"][0] == "steam" and "nieznany" not in merged["order"] and len(merged["order"]) == len(BY_KEY)
-   and merged["pc"]["disk"] == "D:\\" and merged["pc"]["lhm_url"], "config: scalanie i nowe ekrany na końcu")
+   and merged["pc"]["disk"] == "D:\\" and "lhm_url" in merged["pc"], "config: scalanie i nowe ekrany na końcu")
 config.save(merged)
 ok(config.load()["pc"]["disk"] == "D:\\", "config: zapis i odczyt")
 
@@ -344,6 +362,55 @@ aq = AirScreen({"city": "Kraków"})
 aq.update()
 ok(aq.data and aq.data.aqi == 34 and aq.data.place == "Kraków" and 10 <= len(aq.data.forecast) <= 13,
    "Powietrze: geokodowanie, odczyt, prognoza 12 h")
+# ============================================================ pogoda
+from smalltv.screens.weather import WeatherScreen, rain_outlook  # noqa: E402
+ws = WeatherScreen({"city": "Kraków"})
+ws.update()
+wd = ws.data
+ok(wd and wd.temp == 4.2 and wd.code == 3 and wd.place == "Kraków" and len(wd.days) == 5 and wd.hours,
+   "Pogoda: geokodowanie i odczyt")
+_now = datetime.now(timezone.utc)
+_h0 = min(wd.hours, key=lambda h: abs((h.at - _now.replace(minute=0, second=0, microsecond=0)).total_seconds()))
+ok(abs((_h0.at - _now.replace(minute=0, second=0, microsecond=0)).total_seconds()) < 60,
+   "Pogoda: godziny przeliczone na UTC ze strefy miejsca")
+_msg, _col = rain_outlook(wd, _now)
+_rain_h = (_now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=3)).astimezone()
+ok(f"{_rain_h:%H}:00" in _msg and "80%" in _msg, f"Pogoda: zapowiedź opadów ({_msg})")
+ok(ws.render(_now).size == (240, 240) and "4°" in ws.summary(), "Pogoda: ekran i podsumowanie")
+wf = WeatherScreen({"city": "Kraków", "fahrenheit": True})
+wf.update()
+ok(wf.data and wf.data.temp == 39.5 and wf.data.imperial, "Pogoda: stopnie Fahrenheita")
+wn = WeatherScreen({"city": "Nigdzie"})
+wn.update()
+ok(wn.error and wn.error.title == "Nie znaleziono miejscowości" and WeatherScreen.missing({}) == "Wpisz miejscowość",
+   "Pogoda: zła albo pusta miejscowość")
+_old2 = TMP / "old2.json"
+_old2.write_text(json.dumps({"air": {"city": "Gdańsk"}}), encoding="utf-8")
+ok(config.load(_old2)["weather"]["city"] == "Gdańsk", "Pogoda: miejscowość przejęta z ekranu powietrza")
+
+# ============================================================ czujniki Windows (logika)
+from smalltv import winsensors as wsn  # noqa: E402
+zf = wsn.ZoneFilter()
+t0 = 1000.0
+ok(zf.feed({r"\_TZ.TZ00": 27.85}, 5, t0) is None, "Czujniki: atrapa 27,8°C nie jest pokazywana")
+ok(zf.feed({r"\_TZ.TZ00": 27.85, r"\_TZ.CPUZ": 48.0}, 5, t0) == 48.0, "Czujniki: prawdziwa strefa CPU")
+zf.feed({r"\_TZ.CPUZ": 52.0}, 60, t0 + 30)
+ok(zf.feed({r"\_TZ.CPUZ": 47.0}, 10, t0 + 60) == 47.0, "Czujniki: zmienna temperatura jest pokazywana")
+zs = wsn.ZoneFilter()
+zs.feed({"Z": 45.0}, 5, t0)
+zs.feed({"Z": 45.0}, 90, t0 + 300)
+ok(zs.feed({"Z": 45.0}, 40, t0 + 700) is None and "Z" in zs.dead, "Czujniki: stała wartość mimo obciążenia odrzucona")
+ok(wsn.ZoneFilter().feed({"X": 150.0, "Y": -3.0}, 5, t0) is None, "Czujniki: wartości spoza zakresu")
+tag = wsn.luid_tag(0, 0xC3A5)
+eng = {f"pid_1_{tag.upper().replace('LUID_0X', 'luid_0x')}_phys_0_eng_0_engtype_3D": 30.0,
+       f"pid_2_{tag}_phys_0_eng_0_engtype_3D": 25.0,
+       f"pid_2_{tag}_phys_0_eng_5_engtype_VideoDecode": 70.0,
+       "pid_3_luid_0x00000000_0x0000AAAA_phys_0_eng_0_engtype_3D": 99.0}
+ok(tag == "luid_0x00000000_0x0000c3a5" and wsn.gpu_load(eng, tag) == 70.0, "Czujniki: obciążenie karty jak w Menedżerze zadań")
+ok(wsn.vram_used({f"{tag}_phys_0": 2.0 * 2**30, "luid_0x0_0x1_phys_0": 5.0}, tag) == 2.0 * 2**30, "Czujniki: zajęta pamięć karty")
+ok(wsn.WindowsSensors().read(10) == {} if os.name != "nt" else isinstance(wsn.WindowsSensors().read(10), dict),
+   "Czujniki: odczyt nie wywraca się na tym systemie")
+
 an = AirScreen({"city": "Nigdzie"})
 an.update()
 ok(an.error and an.error.title == "Nie znaleziono miejscowości", "Powietrze: zła miejscowość")
