@@ -1,5 +1,5 @@
 """SmallTV Dashboard - ekrany informacyjne dla GeekMagic SmallTV Pro."""
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 APP_NAME = "SmallTV Dashboard"
 AUTHOR = "mmilewiczz"
 AUTHOR_URL = "https://github.com/mmilewiczz"

@@ -1,4 +1,4 @@
-## Co nowego w 1.2.0
+## Co nowego w 1.2
 
 - **Pogoda**: temperatura, opis, opady w najbliższych 12 godzinach i prognoza na 3 dni (Open-Meteo, bez klucza). Miejscowość wpisana przy „Powietrzu” przechodzi sama.
 - **Temperatury bez dodatkowych programów**: temperaturę, obciążenie i pamięć karty graficznej (NVIDIA, AMD, Intel) aplikacja czyta z Windows jak Menedżer zadań; temperaturę procesora ze strefy termicznej Windows (działa na większości laptopów; stałe atrapy z płyt głównych są odrzucane). LibreHardwareMonitor nie jest już potrzebny - zostaje tylko jako opcja.
@@ -19,6 +19,6 @@ Wersja przenośna (bez instalacji): **SmallTV-Dashboard-portable-….zip** - roz
 
 ---
 
-**English:** v1.2.0 adds a weather screen (now, rain in the next 12 h, 3-day forecast) and reads GPU temperature/load/VRAM and the Windows thermal zone directly, so LibreHardwareMonitor is no longer needed.
+**English:** v1.2 adds a weather screen (now, rain in the next 12 h, 3-day forecast) and reads GPU temperature/load/VRAM and the Windows thermal zone directly, so LibreHardwareMonitor is no longer needed.
 
-**简体中文：** v1.2.0 新增天气页面（当前天气、12 小时降水、3 天预报），并直接从 Windows 读取显卡温度/负载/显存和热区温度，不再需要 LibreHardwareMonitor。
+**简体中文：** v1.2 新增天气页面（当前天气、12 小时降水、3 天预报），并直接从 Windows 读取显卡温度/负载/显存和热区温度，不再需要 LibreHardwareMonitor。
