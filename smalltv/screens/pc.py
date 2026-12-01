@@ -272,8 +272,8 @@ class PcCollector:
             nv = self._nvidia()
             if nv:
                 st.sources.append("nvidia-smi")
-                for k, v in nv.items():
-                    if v is not None and getattr(st, k) is None:
+                for k, v in nv.items():  # dane całej karty NVIDIA razem (nie mieszaj z inną kartą)
+                    if v is not None:
                         setattr(st, k, v)
         lhm = self._lhm()
         if lhm:
