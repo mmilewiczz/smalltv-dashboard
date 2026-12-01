@@ -1,0 +1,518 @@
+# -*- coding: utf-8 -*-
+"""Testy bez sprzętu i bez internetu: wszystkie serwisy są udawane lokalnie.
+Uruchom:  python tests/test_app.py   (działa na Windows i Linuksie)."""
+import io
+import json
+import os
+import re
+import socket
+import stat
+import sys
+import tempfile
+import threading
+import time
+import urllib.parse
+from datetime import date, datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+for k in list(os.environ):
+    if k.lower().endswith("_proxy"):
+        os.environ.pop(k)
+TMP = Path(tempfile.mkdtemp(prefix="stv-test-"))
+os.environ["SMALLTV_DATA_DIR"] = str(TMP / "data")
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from PIL import Image  # noqa: E402
+
+RESULTS = []
+
+
+def ok(cond, msg):
+    print(("PASS " if cond else "FAIL ") + msg, flush=True)
+    RESULTS.append(bool(cond))
+    return cond
+
+
+def serve(handler):
+    s = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    s.daemon_threads = True
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+
+
+class Base(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def send(self, code, body, ctype="application/json"):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body)
+        b = body if isinstance(body, bytes) else body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
+    @property
+    def q(self):
+        return dict(urllib.parse.parse_qsl(urllib.parse.urlparse(self.path).query))
+
+    @property
+    def p(self):
+        return urllib.parse.urlparse(self.path).path
+
+
+def jpeg(color=(200, 40, 40), size=(460, 215)):
+    b = io.BytesIO()
+    Image.new("RGB", size, color).save(b, "JPEG")
+    return b.getvalue()
+
+
+# ============================================================ udawane serwisy
+API = {"access": "AT-1", "refresh": "RT-1", "util5": 23.0, "calls": 0}
+
+
+class ClaudeH(Base):
+    def do_GET(self):
+        API["calls"] += 1
+        if self.headers.get("Authorization", "") != f"Bearer {API['access']}":
+            return self.send(401, {"type": "error"})
+        self.send(200, {"five_hour": {"utilization": API["util5"], "resets_at": "2030-12-01T14:00:00Z"},
+                        "seven_day": {"utilization": 41.0, "resets_at": "2030-12-04T09:00:00.5+00:00"}})
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
+        body = json.loads(raw)
+        if body.get("refresh_token") != API["refresh"]:
+            return self.send(400, {"error": "invalid_grant"})
+        API["access"], API["refresh"] = "AT-2", "RT-2"
+        self.send(200, {"access_token": "AT-2", "refresh_token": "RT-2", "expires_in": 28800})
+
+
+TV = {"files": {}, "sets": [], "deletes": [], "uploads": [], "quirk": None, "down": False}
+
+
+class TvH(Base):
+    def do_GET(self):
+        if TV["down"]:
+            self.connection.close()
+            return
+        p, q = self.p, self.q
+        if p == "/v.json":
+            return self.send(200, '{"m":"SmallTV-PRO","v":"Pro-V3.3.68"}')
+        if p == "/set":
+            TV["sets"].append(q)
+            return self.send(200, "OK", "text/plain")
+        if p == "/filelist":
+            return self.send(200, "".join(f"<td>{n}</td>" for n in TV["files"]) or "Empty", "text/html")
+        if p == "/delete":
+            TV["deletes"].append(q["file"].split("/")[-1])
+            TV["files"].pop(q["file"].split("/")[-1], None)
+            return self.send(200, "OK", "text/plain")
+        self.send(404, "nf", "text/plain")
+
+    def do_POST(self):
+        raw = self.rfile.read(int(self.headers["Content-Length"]))
+        m = re.search(rb'filename="([^"]+)"\r\nContent-Type: image/jpeg\r\n\r\n(.*)\r\n--', raw, re.S)
+        name, data = m.group(1).decode(), m.group(2)
+        Image.open(io.BytesIO(data)).verify()
+        TV["files"][name] = data
+        TV["uploads"].append(name)
+        if TV["quirk"] == "400":
+            return self.send(400, "?", "text/html")
+        self.send(200, "OK", "text/html")
+
+
+NOW = int(time.time())
+STEAM = {"img": 0}
+
+
+class SteamH(Base):
+    def do_GET(self):
+        p, q = self.p, self.q
+        if p.startswith("/img/"):
+            STEAM["img"] += 1
+            return self.send(200, jpeg(), "image/jpeg")
+        if p == "/api/appdetails":
+            a = q["appids"]
+            return self.send(200, {a: {"success": True, "data": {
+                "header_image": f"http://127.0.0.1:{self.server.server_port}/img/{a}.jpg"}}})
+        if q.get("key") != "GOOD":
+            return self.send(403, "forbidden", "text/html")
+        if p == "/ISteamUser/ResolveVanityURL/v1/":
+            return self.send(200, {"response": {"steamid": "76561198000000001", "success": 1}})
+        if p == "/ISteamUser/GetPlayerSummaries/v2/":
+            return self.send(200, {"response": {"players": [{"personaname": "X", "personastate": 1}]}})
+        if p == "/IPlayerService/GetOwnedGames/v1/":
+            return self.send(200, {"response": {"games": [
+                {"appid": 1145360, "name": "Hades", "playtime_forever": 2930, "playtime_2weeks": 312,
+                 "rtime_last_played": NOW - 3600},
+                {"appid": 10, "name": "Counter-Strike", "playtime_forever": 600, "rtime_last_played": NOW - 9e5}]}})
+        if p == "/IPlayerService/GetRecentlyPlayedGames/v1/":
+            return self.send(200, {"response": {"games": []}})
+        self.send(404, {})
+
+
+def lhm_tree():
+    def leaf(t, v, sid):
+        return {"Text": t, "Value": v, "SensorId": sid, "Children": []}
+    return {"Text": "Sensor", "Children": [{"Text": "PC", "ImageURL": "images_icon/computer.png", "Children": [
+        {"Text": "Ryzen", "ImageURL": "images_icon/cpu.png", "Children": [
+            {"Text": "Temperatures", "Children": [leaf("Core (Tctl/Tdie)", "61,3 °C", "/amdcpu/0/temperature/2")]}]},
+        {"Text": "Radeon", "ImageURL": "images_icon/ati.png", "Children": [
+            {"Text": "Temperatures", "Children": [leaf("GPU Core", "55,0 °C", "/gpu-amd/0/temperature/0")]},
+            {"Text": "Load", "Children": [leaf("GPU Core", "33,0 %", "/gpu-amd/0/load/0")]}]}]}]}
+
+
+class LhmH(Base):
+    def do_GET(self):
+        self.send(200, lhm_tree())
+
+
+def rfc822(dt):
+    from email.utils import format_datetime
+    return format_datetime(dt)
+
+
+class NewsH(Base):
+    def do_GET(self):
+        now = datetime.now(timezone.utc)
+        if self.p == "/rss.xml":
+            items = "".join(
+                f"<item><title><![CDATA[Nagłówek {i} &amp; <b>coś</b>]]></title>"
+                f"<pubDate>{rfc822(now - timedelta(hours=i))}</pubDate><link>https://x/{i}</link></item>"
+                for i in range(1, 5))
+            old = f"<item><title>Stary</title><pubDate>{rfc822(now - timedelta(days=5))}</pubDate></item>"
+            dup = f"<item><title>Nagłówek 1 &amp; coś</title><pubDate>{rfc822(now)}</pubDate></item>"
+            body = (f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel>'
+                    f"<title>Serwis Testowy - najnowsze</title>{items}{old}{dup}</channel></rss>")
+            return self.send(200, body, "application/rss+xml")
+        if self.p == "/atom.xml":
+            body = ('<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Atomowy</title>'
+                    f'<entry><title>Atom wpis</title><updated>{now.isoformat()}</updated>'
+                    '<link href="https://a/1"/></entry></feed>')
+            return self.send(200, body, "application/atom+xml")
+        if self.p == "/cal.ics":
+            return self.send(200, ICS["text"], "text/calendar")
+        self.send(404, "nf", "text/plain")
+
+
+class GitHubH(Base):
+    def do_GET(self):
+        p = self.p
+        if p == "/repos/o/r":
+            return self.send(200, {"full_name": "o/r", "default_branch": "main", "open_issues_count": 4})
+        if p == "/repos/o/r/commits":
+            now = datetime.now(timezone.utc)
+            cm = [{"commit": {"message": f"commit {i}\n\nopis", "author": {"date": (now - timedelta(days=d)).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")}}} for i, d in enumerate([0, 0, 1, 3, 8])]
+            return self.send(200, cm)
+        if p == "/repos/o/r/actions/runs":
+            return self.send(200, {"workflow_runs": [{"status": "completed", "conclusion": "failure"}]})
+        if p.startswith("/repos/"):
+            return self.send(404, {"message": "Not Found"})
+        self.send(404, {})
+
+
+class AirH(Base):
+    def do_GET(self):
+        if self.p == "/geo":
+            if self.q.get("name") == "Nigdzie":
+                return self.send(200, {})
+            return self.send(200, {"results": [{"latitude": 50.06, "longitude": 19.94, "name": "Kraków"}]})
+        if self.p == "/air":
+            now = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+            times = [(now + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(-2, 20)]
+            return self.send(200, {"current": {"european_aqi": 34, "pm2_5": 14.2, "pm10": 22.0},
+                                   "hourly": {"time": times, "european_aqi": [30 + h for h in range(len(times))]}})
+        self.send(404, {})
+
+
+claude_s, tv_s, steam_s, lhm_s, news_s, gh_s, air_s = (serve(h) for h in
+                                                      (ClaudeH, TvH, SteamH, LhmH, NewsH, GitHubH, AirH))
+U = lambda s: f"http://127.0.0.1:{s.server_port}"  # noqa: E731
+os.environ.update({
+    "CLAUDE_SMALLTV_USAGE_URL": U(claude_s) + "/api/oauth/usage",
+    "CLAUDE_SMALLTV_TOKEN_URL": U(claude_s) + "/v1/oauth/token",
+    "CLAUDE_SMALLTV_STEAM_API": U(steam_s), "CLAUDE_SMALLTV_STEAM_STORE": U(steam_s),
+    "SMALLTV_GITHUB_API": U(gh_s), "SMALLTV_GEOCODE_API": U(air_s) + "/geo", "SMALLTV_AIR_API": U(air_s) + "/air",
+})
+
+bindir = TMP / "bin"
+bindir.mkdir()
+if os.name == "nt":
+    (bindir / "nvidia-smi.cmd").write_text("@echo NVIDIA GeForce RTX 4070, 17, 44, 2048, 12282\r\n")
+else:
+    smi = bindir / "nvidia-smi"
+    smi.write_text("#!/bin/sh\necho 'NVIDIA GeForce RTX 4070, 17, 44, 2048, 12282'\n")
+    smi.chmod(smi.stat().st_mode | stat.S_IEXEC)
+os.environ["PATH"] = f"{bindir}{os.pathsep}{os.environ['PATH']}"
+
+from smalltv import config  # noqa: E402
+from smalltv import core  # noqa: E402
+from smalltv.engine import Engine  # noqa: E402
+from smalltv.screens import BY_KEY, SCREEN_CLASSES  # noqa: E402
+from smalltv.screens import alert as alert_mod  # noqa: E402
+from smalltv.screens import calendar as cal  # noqa: E402
+from smalltv.screens.air import AirScreen  # noqa: E402
+from smalltv.screens.claude import ClaudeScreen  # noqa: E402
+from smalltv.screens.countdown import CountdownScreen, parse_target  # noqa: E402
+from smalltv.screens.github import GitHubScreen, normalize_repo  # noqa: E402
+from smalltv.screens.news import NewsScreen, parse_feed  # noqa: E402
+from smalltv.screens.pc import PcScreen, parse_lhm  # noqa: E402
+from smalltv.screens.steam import SteamScreen  # noqa: E402
+from smalltv.server import LocalServer, other_instance_running  # noqa: E402
+
+utc = core.utcnow
+
+# ============================================================ konfiguracja
+cfg = config.defaults()
+ok(cfg["order"][0] == "claude" and set(cfg["enabled"]) == set(BY_KEY), "config: domyślne ustawienia")
+merged = config.merge(config.defaults(), {"order": ["steam", "nieznany"], "pc": {"disk": "D:\\"}, "_x": 1})
+ok(merged["order"][0] == "steam" and "nieznany" not in merged["order"] and len(merged["order"]) == len(BY_KEY)
+   and merged["pc"]["disk"] == "D:\\" and merged["pc"]["lhm_url"], "config: scalanie i nowe ekrany na końcu")
+config.save(merged)
+ok(config.load()["pc"]["disk"] == "D:\\", "config: zapis i odczyt")
+
+# ============================================================ Claude
+cred = TMP / "claude"
+cred.mkdir()
+(cred / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+    "accessToken": "AT-1", "refreshToken": "RT-1", "expiresAt": int(time.time() * 1000) - 1000,
+    "subscriptionType": "max"}, "inne": 1}))
+cs = ClaudeScreen({"claude_config_dir": str(cred)})
+ok(ClaudeScreen.missing({"claude_config_dir": str(cred)}) is None and ClaudeScreen.missing(
+    {"claude_config_dir": str(TMP / "brak")}) and sys.platform != "darwin", "Claude: wykrywanie logowania")
+cs.update()
+saved = json.loads((cred / ".credentials.json").read_text())
+ok(cs.snapshot and cs.snapshot.session.util == 23 and saved["claudeAiOauth"]["refreshToken"] == "RT-2"
+   and saved["inne"] == 1, "Claude: odświeżenie tokenu i pobranie limitów")
+
+# ============================================================ komputer
+pc = PcScreen({"lhm_url": U(lhm_s) + "/data.json"})
+time.sleep(0.2)
+pc.update()
+st = pc.stats
+ok(st and st.gpu_name == "NVIDIA GeForce RTX 4070" and st.cpu_temp == 61.3 and st.ram_total, "PC: psutil+nvidia-smi+LHM")
+ok(parse_lhm(lhm_tree())["gpu_pct"] == 33.0, "PC: parser LHM")
+
+# ============================================================ Steam
+ss = SteamScreen({"api_key": "GOOD", "profile": "https://steamcommunity.com/id/x/", "cache_dir": str(TMP / "c")})
+ss.update()
+ok(ss.data and ss.data.last.name == "Hades" and ss.data.library_count == 2, "Steam: ostatnia gra i biblioteka")
+img = ss.render(utc())
+ok(img.getpixel((60, 80))[0] > 150, "Steam: okładka narysowana")
+ok(SteamScreen.missing({}) and SteamScreen.missing({"api_key": "a", "profile": "b"}) is None, "Steam: missing()")
+
+# ============================================================ newsy
+data = NewsH  # noqa
+ns = NewsScreen({"feeds": [U(news_s) + "/rss.xml", "Mój Atom | " + U(news_s) + "/atom.xml"]})
+ns.update()
+titles = [h.title for h in ns.items]
+ok(len(ns.items) == 5 and "Stary" not in titles and titles.count("Nagłówek 1 & coś") == 1,
+   f"Newsy: RSS+Atom, filtr wieku i duplikatów ({len(ns.items)})")
+ok(any(h.source == "Mój Atom" for h in ns.items) and any(h.source == "Serwis Testowy" for h in ns.items),
+   "Newsy: nazwy źródeł")
+first = ns.idx
+ns.update()
+ok(ns.idx == first + 1, "Newsy: karuzela przesuwa się przy każdym pokazaniu")
+ok(NewsScreen.missing({"feeds": []}) and NewsScreen.missing({"feeds": ["x"]}) is None, "Newsy: missing()")
+nb = NewsScreen({"feeds": ["http://127.0.0.1:9/nie.xml"]})
+nb.update()
+ok(nb.error is not None and nb.render(utc()).size == (240, 240), "Newsy: niedziałający kanał -> komunikat")
+
+# ============================================================ GitHub
+ok(normalize_repo("https://github.com/o/r.git") == "o/r", "GitHub: normalizacja nazwy")
+gs = GitHubScreen({"repo": "o/r"})
+gs.update()
+today = datetime.now().astimezone().date()
+ok(gs.stats and gs.stats.count(1, today) == 2 and gs.stats.count(7, today) == 4 and gs.stats.ci == "fail"
+   and gs.stats.open_issues == 4 and gs.stats.last_message == "commit 0", "GitHub: statystyki, CI, ostatni commit")
+gx = GitHubScreen({"repo": "o/nie"})
+gx.update()
+ok(gx.error and gx.error.title == "Nie znaleziono repo", "GitHub: brak repo -> komunikat")
+
+# ============================================================ powietrze
+aq = AirScreen({"city": "Kraków"})
+aq.update()
+ok(aq.data and aq.data.aqi == 34 and aq.data.place == "Kraków" and 10 <= len(aq.data.forecast) <= 13,
+   "Powietrze: geokodowanie, odczyt, prognoza 12 h")
+an = AirScreen({"city": "Nigdzie"})
+an.update()
+ok(an.error and an.error.title == "Nie znaleziono miejscowości", "Powietrze: zła miejscowość")
+
+# ============================================================ kalendarz
+tz = cal.get_tz("Europe/Warsaw")
+d0 = datetime.now(tz).date()
+mon = d0 - timedelta(days=d0.weekday())  # poniedziałek tego tygodnia
+f = lambda d: d.strftime("%Y%m%d")  # noqa: E731
+ex = mon + timedelta(days=7)  # wykluczony poniedziałek za tydzień
+ov = mon + timedelta(days=14)
+ICS = {"text": "\r\n".join([
+    "BEGIN:VCALENDAR", "VERSION:2.0",
+    "BEGIN:VEVENT", "UID:w1", f"DTSTART;TZID=Europe/Warsaw:{f(mon)}T100000",
+    f"DTEND;TZID=Europe/Warsaw:{f(mon)}T113000", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=12",
+    f"EXDATE;TZID=Europe/Warsaw:{f(ex)}T100000", "SUMMARY:Zajęcia\\, sala 5",
+    "BEGIN:VALARM", "TRIGGER:-PT15M", "SUMMARY:alarm", "END:VALARM", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:w1", f"RECURRENCE-ID;TZID=Europe/Warsaw:{f(ov)}T100000",
+    f"DTSTART;TZID=Europe/Warsaw:{f(ov)}T120000", f"DTEND;TZID=Europe/Warsaw:{f(ov)}T130000",
+    "SUMMARY:Zajęcia przeniesione", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:a1", f"DTSTART;VALUE=DATE:{f(d0 + timedelta(days=2))}",
+    f"DTEND;VALUE=DATE:{f(d0 + timedelta(days=3))}", "SUMMARY:Cały dzień", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:o1", f'DTSTART;TZID="Central European Standard Time":{f(d0 + timedelta(days=1))}T090000',
+    "DURATION:PT1H", "SUMMARY:Outlook ze strefą", "LOCATION:Sala 1", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:c1", f"DTSTART:{f(d0 + timedelta(days=1))}T080000Z", "SUMMARY:Odwołane",
+    "STATUS:CANCELLED", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:m1", f"DTSTART;TZID=Europe/Warsaw:{f(d0)}T180000", "RRULE:FREQ=MONTHLY;BYDAY=1FR",
+    "SUMMARY:Pierwszy piątek", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:long", "DTSTART;TZID=Europe/Warsaw:20200101T070000", "RRULE:FREQ=DAILY;UNTIL=20200110T000000Z",
+    "SUMMARY:Stare codzienne", "END:VEVENT",
+    "END:VCALENDAR"]) + "\r\n"}
+evs = cal.parse_ics(ICS["text"])
+ok(len(evs) == 7 and evs[0].summary == "Zajęcia, sala 5", "Kalendarz: parsowanie (VALARM, escape, 7 wydarzeń)")
+ws = datetime.combine(mon, datetime.min.time(), tz)
+occ = cal.occurrences(evs, ws, ws + timedelta(days=28))
+zaj = [o for o in occ if o.summary.startswith("Zajęcia")]
+starts = [o.start.astimezone(tz) for o in zaj]
+ok(len(zaj) == 7 and all(s.hour in (10, 12) for s in starts) and all(s.weekday() in (0, 2) for s in starts),
+   f"Kalendarz: tygodniowe MO,WE z wyjątkiem i przeniesieniem ({len(zaj)})")
+ok(not any(s.date() == ex for s in starts) and any(o.summary == "Zajęcia przeniesione" for o in zaj)
+   and not any(s.date() == ov and s.hour == 10 for s in starts), "Kalendarz: EXDATE i RECURRENCE-ID")
+ok(any(o.summary == "Outlook ze strefą" and o.start.astimezone(tz).hour == 9 and o.end - o.start == timedelta(hours=1)
+       for o in occ), "Kalendarz: strefa Windows + DURATION")
+ok(not any(o.summary == "Odwołane" for o in occ) and not any(o.summary == "Stare codzienne" for o in occ),
+   "Kalendarz: odwołane i zakończone pominięte")
+fr = [o for o in occ if o.summary == "Pierwszy piątek"]
+ok(all(o.start.astimezone(tz).weekday() == 4 and o.start.astimezone(tz).day <= 7 for o in fr), "Kalendarz: 1. piątek miesiąca")
+csn = cal.CalendarScreen({"urls": [U(news_s) + "/cal.ics"]})
+csn.update()
+ok(csn.events and csn.render(utc()).size == (240, 240) and "wydarzeń" in csn.summary(), "Kalendarz: ekran z linku")
+lab, cnt = cal.when_label(cal.Occurrence("x", "", utc() + timedelta(minutes=30), utc() + timedelta(hours=1), False), utc())
+ok(cnt == "za 29 min" or cnt == "za 30 min", f"Kalendarz: odliczanie ({cnt})")
+
+# ============================================================ odliczanie
+t1, t2, t3 = parse_target("Obrona | 2030-02-15"), parse_target("Wyjazd 01.07.2031"), parse_target("bez daty")
+ok(t1.day == date(2030, 2, 15) and t1.name == "Obrona" and t2.day == date(2031, 7, 1) and t2.name == "Wyjazd"
+   and t3 is None, "Odliczanie: formaty dat")
+cd = CountdownScreen({"items": ["Stare | 2001-01-01", "Przyszłe | 2099-01-01"]})
+ok(cd.active() and "Przyszłe" in cd.summary() and "Stare" not in cd.summary(), "Odliczanie: tylko przyszłe")
+
+# ============================================================ hooki Claude Code
+sp = TMP / "claude_settings.json"
+sp.write_text(json.dumps({"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "moje"}]}]}}))
+alert_mod.install_hooks(47999, path=sp)
+d = json.loads(sp.read_text())
+ok(d["model"] == "opus" and len(d["hooks"]["Stop"]) == 2 and d["hooks"]["Notification"][0]["matcher"] == ""
+   and alert_mod.hooks_installed(sp) and (TMP / "settings.json.bak-smalltv").exists(), "Hooki: instalacja z zachowaniem")
+alert_mod.install_hooks(47999, path=sp)
+ok(len(json.loads(sp.read_text())["hooks"]["Stop"]) == 2, "Hooki: ponowna instalacja bez duplikatów")
+alert_mod.uninstall_hooks(sp)
+d = json.loads(sp.read_text())
+ok(d == {"model": "opus", "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "moje"}]}]}},
+   "Hooki: odinstalowanie przywraca stan")
+ev = alert_mod.event_from_hook({"hook_event_name": "Notification", "cwd": "C:\\Projekty\\gra",
+                                "message": "Claude needs your permission to use Bash"})
+ok(ev.kind == "notification" and ev.project == "gra" and "potrzebuje zgody" in ev.message, "Hooki: tłumaczenie zdarzenia")
+
+# ============================================================ lokalny serwer
+got = []
+srv_port = socket.socket()
+srv_port.bind(("127.0.0.1", 0))
+port = srv_port.getsockname()[1]
+srv_port.close()
+srv = LocalServer(port, on_hook=got.append, on_open=lambda: got.append("open"))
+ok(srv.start() and not LocalServer(port, lambda p: None, lambda: None).start(), "Serwer: start i blokada drugiej kopii")
+ok(other_instance_running(port), "Serwer: wykrycie działającej kopii")
+import urllib.request  # noqa: E402
+op = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+op.open(urllib.request.Request(f"http://127.0.0.1:{port}/claude-hook?src=x", method="POST",
+                               data=json.dumps({"hook_event_name": "Stop", "cwd": "/a/b"}).encode()), timeout=3)
+op.open(urllib.request.Request(f"http://127.0.0.1:{port}/open", method="POST", data=b"{}"), timeout=3)
+ok(got and got[0].get("hook_event_name") == "Stop" and got[1] == "open", "Serwer: hook i otwieranie ustawień")
+srv.stop()
+
+# ============================================================ silnik
+cfg = config.defaults()
+cfg["device_host"] = U(tv_s).replace("http://", "")
+cfg["enabled"] = {k: False for k in BY_KEY}
+cfg["enabled"].update(countdown=True, news=True)
+cfg["countdown"]["items"] = ["Test | 2099-01-01"]
+cfg["news"]["feeds"] = [U(news_s) + "/rss.xml"]
+TV["files"].update({"claude_usage_a.jpg": b"x", "smalltv_pc.jpg": b"x", "moje_zdjecie.jpg": b"x"})
+e = Engine(cfg)
+e._rebuild(cfg)
+ok([s.key for s in e.screens] == ["news", "countdown"], "Silnik: tylko włączone i skonfigurowane ekrany")
+e._step()
+ok(set(TV["deletes"]) == {"claude_usage_a.jpg", "smalltv_pc.jpg"} and "moje_zdjecie.jpg" in TV["files"],
+   "Silnik: sprząta tylko swoje stare pliki")
+ok(TV["uploads"] == ["stv_news_a.jpg"] and TV["sets"][-1] == {"img": "/image//stv_news_a.jpg"}
+   and {"theme": "4"} in TV["sets"], "Silnik: pierwszy ekran wysłany i wybrany")
+e._step()
+ok(TV["uploads"][-1] == "stv_countdown_a.jpg" and e.shown == "stv_countdown_a.jpg", "Silnik: rotacja")
+n = len(TV["uploads"])
+e._step()  # newsy: kolejny nagłówek -> nowa treść, plik nie jest wyświetlany -> nadpisz ten sam
+ok(TV["uploads"][-1] == "stv_news_a.jpg" and len(TV["uploads"]) == n + 1, "Silnik: zmieniony ekran nadpisuje swój plik")
+e._step()
+ok(len(TV["uploads"]) == n + 1 and TV["sets"][-1] == {"img": "/image//stv_countdown_a.jpg"},
+   "Silnik: niezmieniony ekran tylko wybrany")
+# jeden ekran: zmiana treści wyświetlanego -> plik b, potem usunięcie a
+cfg1 = json.loads(json.dumps(cfg))
+cfg1["enabled"]["countdown"] = False
+e.apply_config(cfg1)
+e._rebuild(e._pending)
+e._pending = None
+e.shown = "stv_news_a.jpg"
+e._step()
+ok(TV["uploads"][-1] == "stv_news_b.jpg" and "stv_news_a.jpg" in TV["deletes"] and e.shown == "stv_news_b.jpg",
+   "Silnik: wyświetlany plik nie jest nadpisywany (a/b)")
+# powiadomienie przerywa rotację
+e.push_alert(alert_mod.AlertEvent("stop", "proj"))
+e._step()
+ok(e.shown.startswith("stv_alert_") and e.status.screen == "powiadomienie Claude Code", "Silnik: powiadomienie")
+e.alert = (e.alert[0], time.time() - 1)
+e._step()
+ok(e.shown.startswith("stv_news_"), "Silnik: po powiadomieniu wraca rotacja")
+# pokaż teraz ekran spoza rotacji
+cfg1["countdown"]["items"] = ["X | 2099-01-01"]
+e.show_now("countdown", 30)
+e._step()
+ok(e.shown.startswith("stv_countdown_"), "Silnik: 'pokaż teraz' także dla ekranu spoza rotacji")
+e.pinned = ("countdown", time.time() - 1)
+e._step()
+ok([s.key for s in e.screens] == ["news"], "Silnik: po 'pokaż teraz' rotacja wraca do normy")
+# urządzenie znika -> po 3 próbach wyszukiwanie i nowy adres
+tv2 = serve(TvH)
+moved = U(tv2).replace("http://", "")
+core.discover = lambda *a, **k: [(moved, '{"m":"SmallTV-PRO"}')]
+changes = []
+e.on_config_change = changes.append
+tv_s.shutdown()
+tv_s.server_close()
+for _ in range(3):
+    e.retry_at = 0
+    e._step()
+ok(e.tv.address == moved and changes and changes[-1]["device_host"] == moved, "Silnik: ekran zmienił IP -> znaleziony")
+e.retry_at = 0
+e._step()
+ok(e.status.state == "ok" and e.shown, "Silnik: działa pod nowym adresem")
+# pauza i brak ekranów
+e2 = Engine(dict(config.defaults(), device_host="", auto_discover=False))
+e2.start()
+time.sleep(0.5)
+ok(e2.status.state == "error", "Silnik: brak adresu -> stan błędu")
+e2.apply_config(dict(config.defaults(), paused=True))
+time.sleep(0.5)
+ok(e2.status.state == "paused", "Silnik: pauza")
+e2.stop()
+
+# ============================================================ wszystkie ekrany demo
+from smalltv.app import render_demos  # noqa: E402
+ok(render_demos(TMP / "demo") >= 25, "Demo: wszystkie ekrany się rysują")
+from smalltv.tray import icon_image  # noqa: E402
+ok(all(icon_image(s).size == (64, 64) for s in ("ok", "warn", "error", "paused")), "Tray: ikony stanu")
+
+print(f"\n{sum(RESULTS)}/{len(RESULTS)} OK")
+sys.exit(0 if all(RESULTS) else 1)
