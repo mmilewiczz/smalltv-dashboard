@@ -53,6 +53,21 @@ class _Handler(BaseHTTPRequestHandler):
         self._reply(404, {"error": "not found"})
 
 
+class _ExclusiveServer(ThreadingHTTPServer):
+    """Na Windows SO_REUSEADDR pozwala drugiemu procesowi zająć ten sam port - wyłączamy to."""
+    allow_reuse_address = False
+    daemon_threads = True
+
+    def server_bind(self):
+        import socket
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            try:
+                self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            except OSError:
+                pass
+        super().server_bind()
+
+
 class LocalServer:
     def __init__(self, port: int, on_hook: Callable[[dict], None], on_open: Callable[[], None]):
         self.port = port
@@ -62,7 +77,7 @@ class LocalServer:
     def start(self) -> bool:
         """False, gdy port jest zajęty (np. działa już inna kopia aplikacji)."""
         try:
-            self.httpd = ThreadingHTTPServer(("127.0.0.1", self.port), _Handler)
+            self.httpd = _ExclusiveServer(("127.0.0.1", self.port), _Handler)
         except OSError:
             return False
         self.httpd.daemon_threads = True
