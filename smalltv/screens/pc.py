@@ -201,6 +201,7 @@ class PcCollector:
         self._smi = _nvidia_smi_path() if self.use_nvidia else None
         self._smi_off_until = 0.0
         self._lhm_off_until = 0.0
+        self._helper_off_until = 0.0
         self.lhm_ok = False
         self.win: Optional[WindowsSensors] = None
         if sys.platform.startswith("win"):
@@ -212,6 +213,18 @@ class PcCollector:
         self._primed = False
         if psutil:
             psutil.cpu_percent(None)  # pierwszy pomiar startuje licznik
+
+    def _helper(self) -> Optional[float]:
+        """Temperatura z wbudowanego pomocnika czujników (jeśli włączony w ustawieniach)."""
+        if not sys.platform.startswith("win") or time.time() < self._helper_off_until:
+            return None
+        from ..cpusensor import query
+        d = query(timeout=0.5)
+        if not d:
+            self._helper_off_until = time.time() + 60
+            return None
+        t = d.get("cpu_temp")
+        return float(t) if isinstance(t, (int, float)) else None
 
     def _lhm(self) -> Optional[dict]:
         if not self.lhm_url or time.time() < self._lhm_off_until:
@@ -275,6 +288,10 @@ class PcCollector:
                 for k, v in nv.items():  # dane całej karty NVIDIA razem (nie mieszaj z inną kartą)
                     if v is not None:
                         setattr(st, k, v)
+        h = self._helper()  # dokładna temperatura rdzeni z wbudowanego pomocnika ma pierwszeństwo przed ACPI
+        if h is not None:
+            st.cpu_temp = h
+            st.sources.append(_("czujnik SmallTV"))
         lhm = self._lhm()
         if lhm:
             st.sources.append("LibreHardwareMonitor")
@@ -358,7 +375,7 @@ def render_pc(st: Optional[PcStats], hostname: str, now: Optional[datetime] = No
         draw_bar_row(c, 183 + i * 20, label, pct, "—" if pct is None else f"{pct:.0f}%", detail=detail, bar_x1=136)
 
     if hint_missing_temp and st.cpu_temp is None:
-        draw_status(c, _("temp. CPU: Windows jej nie udostępnia"), DIM)
+        draw_status(c, _("temp. CPU: włącz czujnik w ustawieniach"), DIM)
     else:
         draw_status(c, _("akt. {t}", t=f"{st.sampled_at.astimezone():%H:%M}"), (88, 196, 145))
     return c.finish()
@@ -380,12 +397,11 @@ class PcScreen(Screen):
         Field("lhm_url", "Adres LibreHardwareMonitor (opcjonalnie)", advanced=True,
               help="Puste = nie używaj. Np. http://127.0.0.1:8085/data.json"),
     ]
-    HELP = ("Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a temperaturę, obciążenie\n"
-            "i pamięć karty graficznej (NVIDIA, AMD, Intel) aplikacja czyta z Windows, tak jak Menedżer zadań.\n"
-            "Temperatura procesora pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna).\n"
-            "Większość laptopów go ma; część komputerów stacjonarnych podaje tam tylko stałą atrapę -\n"
-            "wtedy zamiast temperatury CPU widać „— °C”. Dokładny odczyt rdzeni wymaga w Windows sterownika\n"
-            "z uprawnieniami administratora; jeśli go chcesz, wpisz w „Zaawansowane” adres LibreHardwareMonitor.")
+    HELP = ("Obciążenie CPU, RAM i dysk oraz temperatura, obciążenie i pamięć karty graficznej (NVIDIA, AMD, Intel)\n"
+            "działają od razu - aplikacja czyta je z Windows, tak jak Menedżer zadań.\n"
+            "Temperatura procesora: Windows podaje ją zwykłym programom tylko na części laptopów. Przycisk\n"
+            "„Włącz temperaturę CPU” powyżej instaluje wbudowany czujnik (sterownik PawnIO, ten sam co\n"
+            "w LibreHardwareMonitor) - Windows raz zapyta o zgodę administratora, potem działa samo.")
     LINKS = []
     min_upload_interval = 30.0
 

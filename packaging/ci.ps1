@@ -38,6 +38,7 @@ try {
 
     Native "Testy" { python tests/test_app.py }
     Native "Autotest ze źródeł" { python run.py --selftest selftest-src.txt }
+    Native "Biblioteki czujników (LibreHardwareMonitorLib + PawnIO)" { python packaging/fetch_sensors.py }
 
     Native "PyInstaller" {
         python -m PyInstaller --noconfirm --clean --windowed --name SmallTVDashboard `
@@ -45,6 +46,9 @@ try {
             --add-data "smalltv/assets;smalltv/assets" `
             --hidden-import pystray._win32 `
             --collect-all winrt `
+            --collect-all pythonnet `
+            --collect-all clr_loader `
+            --hidden-import clr `
             --collect-data tzdata `
             --log-level WARN `
             run.py
@@ -81,6 +85,32 @@ try {
     Say "Autostart po instalacji: $run"
     if (-not $run) { throw "instalator nie dodał autostartu" }
     SelfTest $installed "$PWD\selftest-installed.txt"
+
+    Say "`n=== Czujnik temperatury CPU: instalacja (CI działa jako administrator) ==="
+    $p = Start-Process -FilePath $installed -ArgumentList "--install-sensors" -Wait -PassThru
+    Say "instalacja: kod $($p.ExitCode)"
+    $res = "$env:ProgramData\SmallTV Dashboard\sensors-install.json"
+    if (Test-Path $res) { Get-Content $res -Encoding UTF8 | ForEach-Object { Say $_ } }
+    $ok = $false
+    for ($i = 0; $i -lt 40; $i++) {
+        try {
+            $r = Invoke-RestMethod "http://127.0.0.1:47813/cpu.json" -TimeoutSec 2
+            Say ("odpowiedź pomocnika: " + ($r | ConvertTo-Json -Compress -Depth 4))
+            if ($r.ts) { $ok = $true; break }
+        } catch { }
+        Start-Sleep -Seconds 1
+    }
+    $slog = "$env:ProgramData\SmallTV Dashboard\sensors.log"
+    if (Test-Path $slog) { Get-Content $slog -Encoding UTF8 -Tail 30 | ForEach-Object { Say "  log: $_" } }
+    Say ("zadanie: " + ((schtasks /Query /TN "SmallTV Dashboard Sensors" /FO LIST 2>&1) -join " | "))
+    if ($p.ExitCode -ne 0 -or -not $ok) { throw "czujnik CPU nie zadziałał" }
+    $p = Start-Process -FilePath $installed -ArgumentList "--uninstall-sensors" -Wait -PassThru
+    Start-Sleep -Seconds 2
+    $still = $true
+    try { Invoke-RestMethod "http://127.0.0.1:47813/cpu.json" -TimeoutSec 2 | Out-Null } catch { $still = $false }
+    schtasks /Query /TN "SmallTV Dashboard Sensors" 2>&1 | Out-Null
+    Say "odinstalowanie czujnika: kod $($p.ExitCode), pomocnik nadal działa: $still, zadanie istnieje: $($LASTEXITCODE -eq 0)"
+    if ($still -or $LASTEXITCODE -eq 0) { throw "czujnik CPU nie został usunięty" }
     $un = "$env:LOCALAPPDATA\Programs\SmallTV Dashboard\unins000.exe"
     Start-Process -FilePath $un -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -Wait | Out-Null
     Start-Sleep -Seconds 3

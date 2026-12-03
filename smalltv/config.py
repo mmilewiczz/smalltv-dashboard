@@ -57,6 +57,9 @@ def merge(base: dict, user: dict) -> dict:
             out[k] = merge(out[k], v)
         else:
             out[k] = v
+    # śmieciowe klucze z dawnych wersji (np. „order” w powiadomieniach)
+    if isinstance(out.get("alerts"), dict):
+        out["alerts"].pop("order", None)
     # nowe ekrany dodane w aktualizacji trafiają na koniec kolejności
     known = [cls.KEY for cls in SCREEN_CLASSES]
     order = [k for k in out.get("order", []) if k in known]

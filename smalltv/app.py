@@ -356,6 +356,16 @@ def selftest(report: Optional[str]) -> int:
             return f"{'; '.join(w.notes)}; {' '.join(probe)}; strefy={zones}; odczyt={r}"
         check("czujniki Windows", sensors)
 
+        def lhm():
+            from . import cpusensor
+            if not cpusensor.bundled():
+                return "brak bibliotek (wersja ze źródeł)"
+            r = cpusensor.LhmReader()
+            temps = r.read()
+            r.close()
+            return f"{r.cpu_name}; PawnIO: {cpusensor.pawnio_installed()}; czujniki: {temps or 'brak (bez uprawnień)'}"
+        check("czujnik CPU (biblioteka)", lhm, required=bool(getattr(sys, "frozen", False)))
+
     def ui():
         import tkinter as tk
         app = App(background=True)
@@ -441,7 +451,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--theme", default="", help=argparse.SUPPRESS)
     ap.add_argument("--prefix", default="ui", help=argparse.SUPPRESS)
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--sensor-helper", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--install-sensors", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--uninstall-sensors", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--uninstall-cleanup", action="store_true", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+    if args.sensor_helper or args.install_sensors or args.uninstall_sensors or args.uninstall_cleanup:
+        from . import cpusensor
+        if args.sensor_helper:
+            return cpusensor.helper_main()
+        setup_logging(args.verbose)
+        if args.install_sensors:
+            return cpusensor.install()
+        if args.uninstall_sensors:
+            return cpusensor.uninstall()
+        # deinstalator aplikacji: jeśli czujnik był włączony, poproś o zgodę i posprzątaj
+        if cpusensor.task_installed():
+            cpusensor.run_elevated("--uninstall-sensors", wait=True, timeout=180)
+        return 0
     if args.version:
         if sys.stdout is not None:
             print(__version__)

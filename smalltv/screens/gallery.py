@@ -108,15 +108,98 @@ def gif_frames(data: bytes, crop: bool = True, max_frames: int = 150) -> Tuple[L
     return frames, durs
 
 
+def _shared_palette(frames: List[Image.Image], colors: int, dither: bool) -> Image.Image:
+    """Jedna paleta dla wszystkich klatek (z próbki klatek), żeby GIF miał tylko globalną tablicę kolorów."""
+    sample = frames[:: max(1, len(frames) // 16)][:16]
+    tile = 80
+    mosaic = Image.new("RGB", (tile * len(sample), tile))
+    for i, f in enumerate(sample):
+        mosaic.paste(f.resize((tile, tile), Image.BILINEAR), (i * tile, 0))
+    return mosaic.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+
+
+def _gif_blocks(data: bytes) -> Tuple[bytes, bytes]:
+    """Z jednoklatkowego GIF-a wyciąga (globalna paleta, deskryptor obrazu + dane LZW)."""
+    packed = data[10]
+    pos = 13
+    gct = b""
+    if packed & 0x80:
+        n = 3 * (2 ** ((packed & 7) + 1))
+        gct, pos = data[13:13 + n], 13 + n
+    while pos < len(data):
+        tag = data[pos]
+        if tag == 0x21:  # rozszerzenie - pomijamy (własne dopiszemy sami)
+            pos += 2
+            while data[pos]:
+                pos += data[pos] + 1
+            pos += 1
+        elif tag == 0x2C:
+            start = pos
+            ipacked = data[pos + 9]
+            if ipacked & 0x80:
+                raise ValueError("lokalna paleta")
+            pos += 11  # deskryptor (10) + minimalny rozmiar kodu LZW (1)
+            while data[pos]:
+                pos += data[pos] + 1
+            return gct, data[start:pos + 1]
+        else:
+            break
+    raise ValueError("brak obrazu w GIF")
+
+
 def encode_gif(frames: List[Image.Image], durs: List[int], colors: int, step: int, dither: bool) -> bytes:
+    """Najprostszy możliwy animowany GIF: jedna globalna paleta, każda klatka pełna 240x240,
+    bez przezroczystości i bez „optymalizacji” zmienionych fragmentów - tak, żeby prosty dekoder
+    w SmallTV (ESP8266) odtworzył go bez problemów."""
     sel = frames[::step]
     # czas pominiętych klatek doliczamy do pokazanej, żeby animacja nie przyspieszyła
     d = [sum(durs[i:i + step]) for i in range(0, len(durs), step)][:len(sel)]
+    pal = _shared_palette(sel, colors, dither)
     dith = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
-    pal = [f.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=dith) for f in sel]
+    gct, body = None, []
+    for f in sel:
+        q = f.quantize(palette=pal, dither=dith)
+        buf = io.BytesIO()
+        q.save(buf, "GIF", optimize=False)
+        g, blk = _gif_blocks(buf.getvalue())
+        if gct is None:
+            gct = g
+        elif g != gct:  # Pillow przyciął paletę inaczej niż w 1. klatce - indeksy by się rozjechały
+            raise ValueError("różne palety klatek")
+        body.append(blk)
+    assert gct is not None
+    size_bits = max(0, (len(gct) // 3).bit_length() - 2)
+    out = bytearray(b"GIF89a")
+    out += SIZE.to_bytes(2, "little") + SIZE.to_bytes(2, "little")
+    out += bytes([0x80 | 0x70 | size_bits, 0, 0]) + gct
+    if len(body) > 1:
+        out += b"!\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00"  # zapętlanie bez końca
+    for blk, ms in zip(body, d):
+        cs = max(2, min(65535, round(ms / 10)))
+        out += b"!\xf9\x04" + bytes([0x04]) + cs.to_bytes(2, "little") + b"\x00\x00"  # bez przezroczystości
+        out += blk
+    out += b";"
+    return bytes(out)
+
+
+def encode_gif_pillow(frames: List[Image.Image], durs: List[int], colors: int, step: int, dither: bool) -> bytes:
+    """Zapas: zapis przez Pillow (gdyby własny się nie udał)."""
+    sel = frames[::step]
+    d = [sum(durs[i:i + step]) for i in range(0, len(durs), step)][:len(sel)]
+    pal = _shared_palette(sel, colors, dither)
+    dith = Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE
+    q = [f.quantize(palette=pal, dither=dith) for f in sel]
     buf = io.BytesIO()
-    pal[0].save(buf, "GIF", save_all=True, append_images=pal[1:], duration=d, loop=0, optimize=True, disposal=1)
+    q[0].save(buf, "GIF", save_all=True, append_images=q[1:], duration=d, loop=0, optimize=False, disposal=1)
     return buf.getvalue()
+
+
+def _encode(frames, durs, colors, step, dither) -> bytes:
+    try:
+        return encode_gif(frames, durs, colors, step, dither)
+    except Exception as e:  # noqa: BLE001
+        log.warning("Własny zapis GIF nie wyszedł (%s) - używam Pillow", e)
+        return encode_gif_pillow(frames, durs, colors, step, dither)
 
 
 def prepare_gif(data: bytes, max_bytes: int, crop: bool = True) -> bytes:
@@ -129,7 +212,7 @@ def prepare_gif(data: bytes, max_bytes: int, crop: bool = True) -> bytes:
         for step in (1, 2, 3, 4, 6):
             if step > 1 and len(frames) // step < 2:
                 break
-            out = encode_gif(frames, durs, colors, step, dither)
+            out = _encode(frames, durs, colors, step, dither)
             if best is None or len(out) < len(best):
                 best = out
             if len(out) <= max_bytes:
@@ -137,7 +220,7 @@ def prepare_gif(data: bytes, max_bytes: int, crop: bool = True) -> bytes:
     # nic się nie zmieściło - zostaw co drugą klatkę z ośmiu i 16 kolorów albo pojedynczą klatkę
     if best is not None and len(best) <= max_bytes * 1.15:
         return best
-    return encode_gif(frames[:1], durs[:1], 64, 1, True)
+    return _encode(frames[:1], durs[:1], 64, 1, True)
 
 
 # pamięć podręczna przygotowanych plików (klucz: źródło + data zmiany + ustawienia)

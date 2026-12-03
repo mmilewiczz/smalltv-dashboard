@@ -10,7 +10,8 @@ Aplikacja dla Windows, która zamienia mały ekran **GeekMagic SmallTV Pro** w t
 |---|---|---|
 | **Claude** | Zużycie limitów subskrypcji: sesja 5 h i tydzień, czas do resetu | Zalogowany Claude Code |
 | **Pogoda** | Temperatura, opis, opady w ciągu 12 h, prognoza na 3 dni | Miejscowość |
-| **Komputer** | Obciążenie i temperatury CPU/GPU, RAM, VRAM | Nic |
+| **BIG DATE** | Dzień miesiąca na dużych klapkach jak w zegarze HTC, miesiąc i rok | Nic |
+| **Komputer** | Obciążenie i temperatury CPU/GPU, RAM, VRAM | Nic (temperatura CPU: jeden przycisk) |
 | **Obrazki i GIF-y** | Twoje zdjęcia i animowane GIF-y (pliki, foldery, linki z Giphy) | Wybór plików |
 | **Teraz gra** | Okładka, tytuł i wykonawca z dowolnego odtwarzacza | Nic |
 | **Newsy** | Karuzela najnowszych nagłówków z RSS | Nic (domyślnie Polsat News) |
@@ -78,7 +79,7 @@ Potem uruchom `claude`, zaloguj się kontem claude.ai i wpisz `/exit`. Claude Co
 ### Komputer
 Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a **temperaturę, obciążenie i pamięć karty graficznej** (NVIDIA, AMD, Intel) aplikacja czyta z Windows tak jak Menedżer zadań (Windows 10 2004 lub nowszy, aktualny sterownik).
 
-**Temperatura procesora** pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna ACPI). Większość laptopów go ma. Część komputerów stacjonarnych podaje tam tylko stałą atrapę (np. 27,8°C); aplikacja to rozpoznaje i wtedy pokazuje „— °C”. Dokładny odczyt rdzeni procesora wymaga w Windows sterownika jądra z uprawnieniami administratora, więc aplikacja go nie instaluje. Kto chce, może w *Zaawansowane* wpisać adres LibreHardwareMonitor (`http://127.0.0.1:8085/data.json`).
+**Temperatura procesora:** Windows podaje ją zwykłym programom tylko na części laptopów. Na pozostałych komputerach (np. stacjonarne z AMD Ryzen) w zakładce **Komputer** kliknij **Włącz temperaturę CPU**. Windows raz zapyta o zgodę administratora, a aplikacja zainstaluje podpisany sterownik czujników [PawnIO](https://github.com/namazso/PawnIO) (ten sam, którego używa LibreHardwareMonitor) i małego pomocnika. Pomocnik startuje razem z Windows i podaje temperaturę tylko lokalnie (`127.0.0.1:47813`). Działa z kopii w *Program Files*, której zwykłe programy nie mogą podmienić. **Wyłącz** albo odinstalowanie aplikacji usuwa pomocnika i sterownik (sterownik tylko wtedy, gdy zainstalowała go ta aplikacja).
 
 ### Obrazki i GIF-y
 W zakładce kliknij **Dodaj pliki…** albo **Dodaj folder…** (można też wkleić link do GIF-a, np. ze strony Giphy). Przy każdej kolejce tego ekranu pokazuje się następny obrazek. Aplikacja sama przycina wszystko do 240×240, a GIF-y zmniejsza (mniej kolorów i klatek) tak, żeby zmieściły się w pamięci ekranu. **GIF-y odtwarza sam SmallTV** - każdy jest wysyłany tylko raz, potem tylko przełączany, więc nie obciąża komputera ani Wi-Fi. Ekran ma ok. 1 MB pamięci, z czego na GIF-y zostaje ok. 600 KB: najlepiej sprawdzają się 2-4 krótkie GIF-y. Zdjęć może być dowolnie dużo.
@@ -120,7 +121,8 @@ Jeden proces, który przez większość czasu śpi. Dane są pobierane tylko tu�
 | Ekran pokazuje zegar zamiast obrazków | Przełącz SmallTV na album zdjęć przyciskiem na obudowie. W panelu www ekranu wyłącz autoodtwarzanie albumu. |
 | Claude: „Brak logowania” / „Sesja wygasła” | Uruchom `claude` i zaloguj się ponownie. |
 | Steam: „Profil prywatny” | Ustaw „Szczegóły gier: Publiczne”. |
-| Brak temperatury CPU („— °C”) | Twój komputer nie udostępnia jej w Windows bez sterownika. Temperatura karty graficznej działa niezależnie. Opcjonalnie: LibreHardwareMonitor (zob. „Komputer”). |
+| Brak temperatury CPU („— °C”) | W zakładce **Komputer** kliknij **Włącz temperaturę CPU** i potwierdź okno Windows. |
+| GIF się nie pokazuje | Ekran ma ok. 1 MB na pliki. Stan w ustawieniach pokaże „Za mało miejsca…”; usuń zbędne GIF-y albo zmniejsz „Największy GIF”. Sprawdź też, czy plik nadal jest w tym samym miejscu na dysku. |
 | Coś innego | Ikona przy zegarze → *Otwórz folder z logami* → plik `app.log`. |
 
 ## Ograniczenia

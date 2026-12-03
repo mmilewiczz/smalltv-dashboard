@@ -75,6 +75,8 @@ class Credentials:
         base = config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
         self.base = Path(base).expanduser()
         self.auto_refresh = auto_refresh
+        self.refresh_fails = 0          # kolejne odmowy serwera (HTTP 429) przy odświeżaniu
+        self.refresh_blocked_until = 0.0
         self.source: Optional[str] = None
         self.path: Optional[Path] = None
 
@@ -138,6 +140,11 @@ class Credentials:
             return o  # ktoś (Claude Code) już odświeżył
         if not self.auto_refresh or self.source != "file" or not o.get("refreshToken"):
             raise ScreenError(_("Sesja wygasła"), _("Uruchom Claude Code (claude), żeby odświeżyć logowanie"))
+        wait = self.refresh_blocked_until - time.time()
+        if wait > 0:  # serwer kazał poczekać - nie dobijamy się (Claude Code sam odświeży, gdy go uruchomisz)
+            raise ScreenError(_("Logowanie wygasło"), _("Uruchom claude - odświeży logowanie"), status=429,
+                              retry_after=min(wait, 600))
+        limited = None
 
         payload = {"grant_type": "refresh_token", "refresh_token": o["refreshToken"], "client_id": CLIENT_ID}
         for url in TOKEN_URLS:
@@ -156,8 +163,8 @@ class Credentials:
                     detail = e.read()[:300].decode("utf-8", "replace")
                     log.warning("Odświeżanie logowania: HTTP %s z %s (%s): %s", e.code, url, mode, detail)
                     if e.code == 429:
-                        raise ScreenError(_("Za często"), _("Odświeżę logowanie za chwilę"), status=429,
-                                          retry_after=_retry_after(e.headers) or 120)
+                        limited = _retry_after(e.headers) or 0
+                        break  # spróbuj drugiego adresu, potem odczekaj
                     if "invalid_grant" in detail:
                         _u, o2 = self.oauth()  # może Claude Code właśnie wymienił token
                         if o2.get("accessToken") != o.get("accessToken") and not self._expired(o2):
@@ -169,7 +176,16 @@ class Credentials:
                     break  # host nieosiągalny -> następny adres
                 if not resp.get("access_token"):
                     continue
+                self.refresh_fails, self.refresh_blocked_until = 0, 0.0
                 return self._store(data, o, resp)
+        if limited is not None:
+            # odmowa „za często”: odczekaj coraz dłużej (5, 10, 20, 40 min, potem co godzinę)
+            self.refresh_fails += 1
+            block = max(limited, min(3600, 300 * 2 ** (self.refresh_fails - 1)))
+            self.refresh_blocked_until = time.time() + block
+            log.warning("Odświeżanie logowania: serwer odmawia (za często) - następna próba za %d min", block // 60)
+            raise ScreenError(_("Logowanie wygasło"), _("Uruchom claude - odświeży logowanie"), status=429,
+                              retry_after=min(block, 600))
         raise ScreenError(_("Nie odświeżono logowania"), _("Uruchom claude, żeby zalogować się ponownie"))
 
     def _store(self, data: dict, o: dict, resp: dict) -> dict:

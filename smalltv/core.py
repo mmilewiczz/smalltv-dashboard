@@ -37,6 +37,10 @@ class DeviceError(Exception):
     pass
 
 
+class FileRejected(DeviceError):
+    """Ekran działa, ale nie przyjął pliku (np. brak miejsca) - nie szukamy go od nowa w sieci."""
+
+
 class ScreenError(Exception):
     """Błąd z krótkim komunikatem, który da się pokazać na ekranie."""
 
@@ -423,7 +427,7 @@ class SmallTV:
                 f"Content-Type: {'image/gif' if name.lower().endswith('.gif') else 'image/jpeg'}\r\n\r\n").encode()
         body = head + data + f"\r\n--{boundary}--\r\n".encode()
         conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout * 3)
-        status = None
+        status, text = None, ""
         try:
             conn.putrequest("POST", "/doUpload?dir=" + urllib.parse.quote("/image/", safe="/"))
             conn.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
@@ -434,7 +438,7 @@ class SmallTV:
             try:
                 resp = conn.getresponse()
                 status = resp.status
-                resp.read()
+                text = resp.read(200).decode("utf-8", "replace").strip()
             except (http.client.HTTPException, ConnectionError, socket.timeout, OSError) as e:
                 # firmware potrafi zamknąć połączenie albo odpowiedzieć krzywo mimo udanego zapisu
                 log.debug("Nietypowa odpowiedź na upload (zwykle niegroźne): %r", e)
@@ -444,11 +448,24 @@ class SmallTV:
             conn.close()
         if status is not None and status >= 500:
             raise DeviceError(_("Urządzenie zwróciło HTTP {code} przy wysyłce", code=status))
+        if text.upper().startswith("FAIL"):
+            raise FileRejected(_("Ekran odrzucił plik {name} (za mało miejsca albo zły format)", name=name))
         listing = self.list_images()
+        if listing is not None and listing.strip() and name not in listing and name.lower().endswith(".gif"):
+            raise FileRejected(_("Ekran nie zapisał pliku {name} (za mało miejsca?)", name=name))
         if listing is not None and listing.strip() and name not in listing:
             # nie blokujemy - format listy plików bywa różny w wersjach firmware
             log.warning("Nie widzę %s na liście plików urządzenia (brak miejsca?) - próbuję wyświetlić mimo to",
                         name)
+
+    def space(self) -> Optional[dict]:
+        """Pamięć ekranu w bajtach: {"total": …, "free": …} (gdy firmware to podaje)."""
+        try:
+            code, body = self.get("/space.json")
+            d = json.loads(body) if code == 200 else None
+            return d if isinstance(d, dict) and "free" in d else None
+        except (DeviceError, ValueError):
+            return None
 
     def show(self, name: str):
         code, _u = self.get(f"/set?img={self._q(name)}")

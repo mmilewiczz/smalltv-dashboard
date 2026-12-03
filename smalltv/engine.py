@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Tuple
 
 from . import core
-from .core import DeviceError, Media, Screen, SmallTV, log, to_jpeg, utcnow
+from .core import DeviceError, FileRejected, Media, Screen, SmallTV, log, to_jpeg, utcnow
 from .i18n import _
 from .screens import BY_KEY
 from .screens.alert import AlertEvent, render_alert
@@ -54,7 +54,8 @@ class Engine(threading.Thread):
         self.pinned: Optional[Tuple[str, float]] = None
         # stan urządzenia
         self.slots: Dict[str, Slot] = {}
-        self.doomed: List[str] = []   # nasze pliki na ekranie do usunięcia (np. GIF-y wyrzucone z listy)
+        self.doomed: List[str] = []
+        self.rejected: Dict[str, Tuple[float, str]] = {}  # pliki odrzucone przez ekran (np. brak miejsca)   # nasze pliki na ekranie do usunięcia (np. GIF-y wyrzucone z listy)
         self.shown: Optional[str] = None
         self.device_ready = False
         self.retry_at = 0.0
@@ -125,6 +126,8 @@ class Engine(threading.Thread):
                 prefix = "gallery_" if section == "gallery" else "alert_"
                 for k in [k for k in self.slots if k.startswith(prefix)]:
                     self.doomed.append(self.slots.pop(k).name)
+                for k in [k for k in self.rejected if k.startswith(prefix)]:
+                    del self.rejected[k]
         self.cfg = cfg
         screens: List[Screen] = []
         enabled = cfg.get("enabled") or {}
@@ -177,6 +180,8 @@ class Engine(threading.Thread):
     def _setup_device(self):
         assert self.tv
         model = self.tv.detect()
+        if model == "ultra" and (self.cfg.get("image_prefix") or "/image//") == "/image//":
+            self.tv.prefix = "/image/"  # Ultra: ścieżka jak w jego dokumentacji (ważne dla GIF-ów)
         theme = self.cfg.get("theme", "auto")
         if theme == "auto":
             theme = {"pro": 4, "ultra": 3}.get(model)
@@ -203,6 +208,11 @@ class Engine(threading.Thread):
             return slot.name, None
         if slot and min_interval and now - slot.ts < min_interval:
             return slot.name, None  # za wcześnie na kolejny zapis do pamięci flash
+        if ext == "gif":  # GIF-y są duże - sprawdź najpierw, czy ekran ma miejsce
+            sp = self.tv.space()
+            if sp and int(sp.get("free") or 0) < len(data) + 20_000:
+                raise FileRejected(_("Za mało miejsca na ekranie na GIF: wolne {free} KB, potrzeba {need} KB",
+                                    free=int(sp["free"]) // 1024, need=len(data) // 1024 + 20))
         a, b = f"stv_{key}_a.{ext}", f"stv_{key}_b.{ext}"
         name = slot.name if slot and slot.name in (a, b) else a
         if name == self.shown:
@@ -224,6 +234,10 @@ class Engine(threading.Thread):
         else:
             data, ext = to_jpeg(img), "jpg"
         digest = hashlib.sha1(data).hexdigest()
+        rej = self.rejected.get(key)
+        if rej and time.time() < rej[0] and (key not in self.slots or self.slots[key].digest != digest):
+            self._set_status("warn", rej[1])
+            return False  # ten plik ekran niedawno odrzucił - nie próbuj co chwilę
         try:
             if not self.device_ready:
                 self._setup_device()
@@ -240,6 +254,11 @@ class Engine(threading.Thread):
             self.failures = 0
             self._set_status("ok", _("Wyświetlam: {name}", name=label), label)
             return True
+        except FileRejected as e:
+            log.warning("%s", e)
+            self.rejected[key] = (time.time() + 1800, str(e))
+            self._set_status("warn", str(e))
+            return False
         except DeviceError as e:
             log.warning("%s", e)
             self.device_ready = False
@@ -304,7 +323,9 @@ class Engine(threading.Thread):
             if s.active():
                 img = self._render(s)
                 if img is not None:
-                    self._display(s.key, _(BY_KEY[s.key].NAME), img, s.min_upload_interval)
+                    shown = self._display(s.key, _(BY_KEY[s.key].NAME), img, s.min_upload_interval)
+                    if isinstance(img, Media) and not shown and self.tv and self.failures == 0:
+                        return 1.0  # ekran odrzucił plik (np. brak miejsca) - od razu następny ekran
                     if isinstance(img, Media) and img.seconds:
                         return max(5.0, float(img.seconds))
                 return rotate

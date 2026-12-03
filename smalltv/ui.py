@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import copy
+import sys
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
@@ -42,7 +44,8 @@ IMAGE_TYPES = [("Obrazki i GIF-y", "*.gif *.jpg *.jpeg *.png *.webp *.bmp"), ("G
 UI_THEMES = [("system", "Systemowy"), ("light", "Jasny"), ("dark", "Ciemny")]
 COMPONENTS = [("Python", "PSF License"), ("Pillow", "MIT-CMU"), ("psutil", "BSD-3-Clause"), ("pystray", "LGPL-3.0"),
               ("PyWinRT", "MIT"), ("tzdata", "Apache-2.0"), ("Inter (font)", "SIL OFL 1.1"),
-              ("PyInstaller", "GPL-2.0 + bootloader exception")]
+              ("PyInstaller", "GPL-2.0 + bootloader exception"), ("LibreHardwareMonitorLib", "MPL-2.0"),
+              ("PawnIO", "namazso"), ("pythonnet", "MIT")]
 
 
 class ScrollFrame(ttk.Frame):
@@ -369,6 +372,8 @@ class SettingsWindow:
             row = self._field(p, cls.KEY, f, row)
         if cls.KEY == "news":
             row = self._news_presets(p, row)
+        if cls.KEY == "pc" and sys.platform.startswith("win"):
+            row = self._cpu_sensor_box(p, row)
         adv = [f for f in cls.FIELDS if f.advanced]
         if adv:
             box = ttk.LabelFrame(p, text=_("Zaawansowane"), padding=8)
@@ -400,6 +405,77 @@ class SettingsWindow:
             fill="x", pady=(4, 0))
         ttk.Label(right, textvariable=info, wraplength=240, justify="left", style="Hint.TLabel").pack(
             anchor="w", pady=(8, 0))
+
+    def _cpu_sensor_box(self, p, row: int) -> int:
+        from . import cpusensor
+        box = ttk.LabelFrame(p, text=_("Temperatura procesora"), padding=8)
+        box.grid(row=row, column=0, columnspan=3, sticky="we", pady=(10, 0))
+        self.cpu_status = tk.StringVar(value=_("Sprawdzam…"))
+        ttk.Label(box, textvariable=self.cpu_status, wraplength=560, justify="left").pack(anchor="w")
+        bf = ttk.Frame(box)
+        bf.pack(anchor="w", pady=(6, 0))
+        self.cpu_on = ttk.Button(bf, text="🛡 " + _("Włącz temperaturę CPU"), command=lambda: self._cpu_sensor(True))
+        self.cpu_on.pack(side="left")
+        self.cpu_off = ttk.Button(bf, text=_("Wyłącz"), command=lambda: self._cpu_sensor(False))
+        self.cpu_off.pack(side="left", padx=6)
+        ttk.Label(box, text=_("Windows zapyta raz o zgodę administratora. Aplikacja zainstaluje podpisany sterownik "
+                              "czujników PawnIO i małego pomocnika, który startuje razem z Windows i podaje "
+                              "temperaturę tylko na tym komputerze. „Wyłącz” usuwa oba."),
+                  style="Hint.TLabel", wraplength=560, justify="left").pack(anchor="w", pady=(6, 0))
+        if not cpusensor.bundled():
+            self.cpu_on.state(["disabled"])
+        self._cpu_refresh()
+        return row + 1
+
+    def _cpu_refresh(self):
+        from . import cpusensor
+
+        def work():
+            st, info = cpusensor.status()
+            self.app.call_in_ui(lambda: self._cpu_show(st, info))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _cpu_show(self, st: str, info: str):
+        if not self.alive():
+            return
+        texts = {"ok": "✔ " + _("Działa: {info}", info=info),
+                 "starting": _("Włączony - czujnik startuje…"),
+                 "nosensor": "⚠ " + _("Czujnik działa, ale nie znalazł temperatury procesora: {info}", info=info),
+                 "error": "⚠ " + _("Błąd czujnika: {info}", info=info),
+                 "off": _("Wyłączony. Bez niego temperatura CPU jest widoczna tylko, jeśli Windows sam ją podaje.")}
+        self.cpu_status.set(texts.get(st, st))
+        self.cpu_off.state(["!disabled"] if st != "off" else ["disabled"])
+        if st == "starting":
+            self.win.after(3000, self._cpu_refresh)
+
+    def _cpu_sensor(self, enable: bool):
+        from . import cpusensor
+        self.cpu_on.state(["disabled"])
+        self.cpu_off.state(["disabled"])
+        self.cpu_status.set(_("Czekam na zgodę Windows i instaluję… (do minuty)") if enable else _("Usuwam…"))
+
+        def work():
+            code = cpusensor.run_elevated("--install-sensors" if enable else "--uninstall-sensors")
+            res = cpusensor.last_result()
+            for _i in range(20 if enable and code == 0 else 0):
+                if cpusensor.query():
+                    break
+                time.sleep(1)
+
+            def done():
+                if not self.alive():
+                    return
+                self.cpu_on.state(["!disabled"])
+                if code is None:
+                    self.cpu_status.set(_("Anulowano - Windows nie dostał zgody."))
+                    self.cpu_off.state(["!disabled"])
+                    return
+                if code != 0:
+                    messagebox.showerror(APP_NAME, _("Nie udało się:\n{err}", err=res.get("message") or code),
+                                         parent=self.win)
+                self._cpu_refresh()
+            self.app.call_in_ui(done)
+        threading.Thread(target=work, daemon=True).start()
 
     def _news_presets(self, p, row: int) -> int:
         fr = ttk.Frame(p)

@@ -74,7 +74,7 @@ def jpeg(color=(200, 40, 40), size=(460, 215)):
 
 
 # ============================================================ udawane serwisy
-API = {"access": "AT-1", "refresh": "RT-1", "util5": 23.0, "calls": 0}
+API = {"access": "AT-1", "refresh": "RT-1", "util5": 23.0, "calls": 0, "limit": False, "refresh_calls": 0}
 
 
 class ClaudeH(Base):
@@ -87,7 +87,10 @@ class ClaudeH(Base):
 
     def do_POST(self):
         raw = self.rfile.read(int(self.headers.get("Content-Length", 0))).decode()
-        body = json.loads(raw)
+        body = json.loads(raw) if raw.startswith("{") else dict(urllib.parse.parse_qsl(raw))
+        API["refresh_calls"] += 1
+        if API["limit"]:
+            return self.send(429, {"error": {"type": "rate_limit_error"}})
         if body.get("refresh_token") != API["refresh"]:
             return self.send(400, {"error": "invalid_grant"})
         API["access"], API["refresh"] = "AT-2", "RT-2"
@@ -104,10 +107,12 @@ class TvH(Base):
             return
         p, q = self.p, self.q
         if p == "/v.json":
-            return self.send(200, '{"m":"SmallTV-PRO","v":"Pro-V3.3.68"}')
+            return self.send(200, TV.get("vjson") or '{"m":"SmallTV-PRO","v":"Pro-V3.3.68"}')
         if p == "/set":
             TV["sets"].append(q)
             return self.send(200, "OK", "text/plain")
+        if p == "/space.json":
+            return self.send(200, {"total": 3_000_000, "free": TV.get("free", 1_200_000)})
         if p == "/filelist":
             return self.send(200, "".join(f"<td>{n}</td>" for n in TV["files"]) or "Empty", "text/html")
         if p == "/delete":
@@ -314,6 +319,26 @@ cs.update()
 saved = json.loads((cred / ".credentials.json").read_text())
 ok(cs.snapshot and cs.snapshot.session.util == 23 and saved["claudeAiOauth"]["refreshToken"] == "RT-2"
    and saved["inne"] == 1, "Claude: odświeżenie tokenu i pobranie limitów")
+# serwer odmawia odświeżenia (429): jedna próba, potem czekanie, a nie dobijanie się co 3 minuty
+cred2 = TMP / "claude2"
+cred2.mkdir()
+(cred2 / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+    "accessToken": "AT-OLD", "refreshToken": "RT-2", "expiresAt": int(time.time() * 1000) - 1000}}))
+API.update(limit=True, refresh_calls=0)
+c2 = ClaudeScreen({"claude_config_dir": str(cred2)})
+c2.update()
+first = API["refresh_calls"]
+c2.next_fetch = 0
+c2.update()
+ok(c2.error and c2.error.title == "Logowanie wygasło" and first >= 1 and API["refresh_calls"] == first
+   and c2.creds.refresh_blocked_until - time.time() >= 290, "Claude: odmowa odświeżenia - czekanie zamiast pętli")
+# Claude Code sam odświeżył token w pliku -> używamy go od razu, mimo blokady
+(cred2 / ".credentials.json").write_text(json.dumps({"claudeAiOauth": {
+    "accessToken": "AT-2", "refreshToken": "RT-2", "expiresAt": int(time.time() * 1000) + 3600_000}}))
+API["limit"] = False
+c2.next_fetch = 0
+c2.update()
+ok(c2.snapshot and not c2.error, "Claude: token odświeżony przez Claude Code jest przejmowany")
 
 # ============================================================ komputer
 pc = PcScreen({"lhm_url": U(lhm_s) + "/data.json"})
@@ -632,10 +657,63 @@ cfg4["gallery"]["items"] = [str(gdir / "zdjecie.jpg")]
 e3._rebuild(cfg4)
 e3._step()
 ok(gif_name in TV["deletes"] and gif_name not in TV["files"], "Silnik: usunięty z listy GIF znika z pamięci ekranu")
+# SmallTV Ultra: motyw albumu 3 i ścieżka /image/ z jednym ukośnikiem (jak w dokumentacji Ultry)
+TV.update(files={}, sets=[], deletes=[], uploads=[], vjson='{"m": "SmallTV-Ultra","v":"Ultra-V9.0.43"}')
+e4 = Engine(cfg3)
+e4._rebuild(cfg3)
+e4._step()
+ok({"theme": "3"} in TV["sets"] and TV["sets"][-1]["img"].startswith("/image/stv_gallery_")
+   and "//" not in TV["sets"][-1]["img"], f"Silnik: SmallTV Ultra ({TV['sets'][-1]})")
+TV["vjson"] = None
+# za mało miejsca na GIF: komunikat, bez szukania ekranu od nowa, od razu następny obrazek
+TV.update(files={}, sets=[], deletes=[], uploads=[], free=40_000)
+e5 = Engine(cfg3)
+e5._rebuild(cfg3)
+w5 = e5._step()
+ok(not any(u.endswith(".gif") for u in TV["uploads"]) and e5.failures == 0 and w5 == 1.0
+   and "miejsca" in e5.status.text, f"Silnik: za mało miejsca na GIF ({e5.status.text})")
+e5._step()
+ok(TV["uploads"] and TV["uploads"][-1].endswith(".jpg"), "Silnik: po odrzuconym GIF-ie idzie zdjęcie")
+TV["free"] = 1_200_000
 from smalltv.screens.alert import AlertEvent as _AE  # noqa: E402
 ok(gal.alert_media(_AE("stop", "x"), {"gif_stop": str(gdir / "kot.gif")}).ext == "gif"
    and gal.alert_media(_AE("notification", "x"), {"gif_stop": str(gdir / "kot.gif")}) is None,
    "Powiadomienia: własny GIF po zakończeniu zadania")
+
+# ============================================================ BIG DATE, czujnik CPU, opisy ekranów
+from smalltv.screens.bigdate import BigDateScreen, render_bigdate  # noqa: E402
+ok(render_bigdate(datetime(2026, 12, 3, 12, tzinfo=timezone.utc)).size == (240, 240)
+   and "bigdate" in config.defaults()["order"], "BIG DATE: ekran")
+from smalltv import cpusensor  # noqa: E402
+ok(cpusensor.pick_cpu_temp({"Core #1": 50.0, "Core (Tctl/Tdie)": 61.5, "CCD1 (Tdie)": 58.0}) == 61.5
+   and cpusensor.pick_cpu_temp({"Core #1": 50.0, "Core #2": 55.0}) == 55.0
+   and cpusensor.pick_cpu_temp({"X": 0.0}) is None, "Czujnik CPU: wybór temperatury")
+ok(all(isinstance(getattr(c, a), str) for c in BY_KEY.values() for a in ("NAME", "DESCRIPTION", "HELP"))
+   and all(isinstance(l, tuple) and len(l) == 2 for c in BY_KEY.values() for l in c.LINKS),
+   "Ekrany: opisy są tekstem")
+ok(_i18n._("Stan: {text}", text="x") == "Stan: x", "Język: parametr {text} w tłumaczeniu")
+# GIF w najprostszej postaci (dekoder SmallTV): globalna paleta, pełne klatki, bez przezroczystości
+_b = _d
+_pos, _full, _fr, _lct, _tr = 13 + 3 * (2 ** ((_b[10] & 7) + 1)), 0, 0, 0, 0
+while _b[_pos] != 0x3B:
+    if _b[_pos] == 0x21:
+        if _b[_pos + 1] == 0xF9:
+            _tr += _b[_pos + 3] & 1
+        _pos += 2
+        while _b[_pos]:
+            _pos += _b[_pos] + 1
+        _pos += 1
+    else:
+        _geo = [int.from_bytes(_b[_pos + 1 + i * 2:_pos + 3 + i * 2], "little") for i in range(4)]
+        _fr += 1
+        _full += _geo == [0, 0, 240, 240]
+        _lct += _b[_pos + 9] >> 7
+        _pos += 11
+        while _b[_pos]:
+            _pos += _b[_pos] + 1
+        _pos += 1
+ok(_b[10] & 0x80 and _fr >= 2 and _full == _fr and not _lct and not _tr,
+   f"Obrazki: GIF prosty dla SmallTV ({_fr} pełnych klatek, jedna paleta)")
 
 # ============================================================ wszystkie ekrany demo
 from smalltv.app import render_demos  # noqa: E402

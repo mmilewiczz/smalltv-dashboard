@@ -16,3 +16,7 @@ SmallTV Dashboard (MIT) uses the following components. Each keeps its own licens
 
 Data sources: air quality – Open-Meteo.com (CC BY 4.0, data from Copernicus Atmosphere Monitoring Service);
 news – the RSS feeds chosen by the user; Steam Web API; GitHub REST API; Claude Code usage data.
+
+## LibreHardwareMonitorLib (MPL-2.0) i PawnIO
+
+Wbudowany odczyt temperatury procesora korzysta z biblioteki LibreHardwareMonitorLib (Mozilla Public License 2.0, https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) oraz sterownika i instalatora PawnIO (namazso, https://github.com/namazso/PawnIO), dołączonych bez zmian. Kod źródłowy obu projektów jest dostępny pod podanymi adresami. Do ich ładowania służy pythonnet (MIT).

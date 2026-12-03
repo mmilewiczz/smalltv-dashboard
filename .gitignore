@@ -7,3 +7,4 @@ ci-log.txt
 selftest*.txt
 .venv/
 ci-shots/
+smalltv/assets/sensors/

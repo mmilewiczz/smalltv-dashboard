@@ -25,6 +25,13 @@ TR = {
         "en": "The device rejected the image selection (HTTP {code})", "zh": "设备拒绝了图片选择（HTTP {code}）"},
     "Nie mogę połączyć się z {addr}: {err}": {"en": "Can't connect to {addr}: {err}", "zh": "无法连接到 {addr}：{err}"},
     "Wysyłka obrazka nie powiodła się: {err}": {"en": "Image upload failed: {err}", "zh": "图片上传失败：{err}"},
+    "Ekran odrzucił plik {name} (za mało miejsca albo zły format)": {
+        "en": "The screen rejected {name} (not enough space or wrong format)", "zh": "屏幕拒绝了文件 {name}（空间不足或格式错误）"},
+    "Ekran nie zapisał pliku {name} (za mało miejsca?)": {"en": "The screen did not save {name} (not enough space?)",
+                                                          "zh": "屏幕未保存文件 {name}（空间不足？）"},
+    "Za mało miejsca na ekranie na GIF: wolne {free} KB, potrzeba {need} KB": {
+        "en": "Not enough space on the screen for the GIF: {free} KB free, {need} KB needed",
+        "zh": "屏幕空间不足以存放 GIF：可用 {free} KB，需要 {need} KB"},
 
     # ------------------------------------------------------------------ silnik
     "Szukam ekranu SmallTV w sieci…": {"en": "Looking for the SmallTV screen on the network…",
@@ -195,7 +202,6 @@ TR = {
     "Zły typ logowania": {"en": "Wrong sign-in type", "zh": "登录类型错误"},
     "Zaloguj się przez /login, nie setup-token": {"en": "Sign in with /login, not setup-token",
                                                   "zh": "请用 /login 登录，而不是 setup-token"},
-    "Odświeżę logowanie za chwilę": {"en": "Will refresh the sign-in shortly", "zh": "稍后将刷新登录"},
     "Uruchom claude i zaloguj się ponownie (/login)": {"en": "Run claude and sign in again (/login)",
                                                        "zh": "请运行 claude 并重新登录（/login）"},
 
@@ -355,22 +361,10 @@ TR = {
                                                     "zh": "请安装 psutil：py -m pip install psutil"},
     "źródła: {s}": {"en": "sources: {s}", "zh": "来源：{s}"},
 
-    "Nic nie trzeba instalować. Obciążenie CPU, RAM i dysk działają od razu, a temperaturę, obciążenie\ni pamięć karty graficznej (NVIDIA, AMD, Intel) aplikacja czyta z Windows, tak jak Menedżer zadań.\nTemperatura procesora pochodzi z czujnika, który Windows udostępnia sam (strefa termiczna).\nWiększość laptopów go ma; część komputerów stacjonarnych podaje tam tylko stałą atrapę -\nwtedy zamiast temperatury CPU widać „— °C”. Dokładny odczyt rdzeni wymaga w Windows sterownika\nz uprawnieniami administratora; jeśli go chcesz, wpisz w „Zaawansowane” adres LibreHardwareMonitor.": {
-        "en": "Nothing to install. CPU load, RAM and disk work right away, and the app reads graphics card temperature,\n"
-              "load and memory (NVIDIA, AMD, Intel) from Windows, just like Task Manager.\nCPU temperature comes from "
-              "the sensor Windows exposes by itself (thermal zone).\nMost laptops have it; some desktops only report a "
-              "fixed placeholder there -\nthen the CPU temperature shows as \"— °C\". Reading the cores precisely needs a "
-              "driver with\nadministrator rights on Windows; if you want that, enter a LibreHardwareMonitor address under "
-              "\"Advanced\".",
-        "zh": "无需安装任何程序。CPU 负载、内存和磁盘可直接使用；显卡（NVIDIA、AMD、Intel）的温度、负载和显存\n由应用像任务管理器一样从 "
-              "Windows 读取。\nCPU 温度来自 Windows 自带的传感器（热区）。\n大多数笔记本电脑都有；部分台式机只提供固定的占位值——\n"
-              "这时 CPU 温度显示为“— °C”。在 Windows 上精确读取核心温度需要\n具有管理员权限的驱动；如需此功能，请在“高级”中填写 "
-              "LibreHardwareMonitor 地址。"},
     "Adres LibreHardwareMonitor (opcjonalnie)": {"en": "LibreHardwareMonitor address (optional)",
                                                  "zh": "LibreHardwareMonitor 地址（可选）"},
     "Puste = nie używaj. Np. http://127.0.0.1:8085/data.json": {
         "en": "Empty = don't use. E.g. http://127.0.0.1:8085/data.json", "zh": "留空 = 不使用。例如 http://127.0.0.1:8085/data.json"},
-    "temp. CPU: Windows jej nie udostępnia": {"en": "CPU temp: not exposed by Windows", "zh": "CPU 温度：Windows 未提供"},
 
     # ------------------------------------------------------------------ pogoda
     "Pogoda": {"en": "Weather", "zh": "天气"},
@@ -464,6 +458,50 @@ TR = {
     "GIF-y razem {kb} KB - ekran może ich nie pomieścić (ma ok. 600 KB wolnego)": {
         "en": "GIFs total {kb} KB - the screen may not fit them (about 600 KB free)",
         "zh": "GIF 共 {kb} KB——屏幕可能放不下（约 600 KB 可用）"},
+
+    # ------------------------------------------------------------------ BIG DATE
+    "BIG DATE": {"en": "BIG DATE", "zh": "大日期"},
+    "Duży dzień miesiąca na klapkach jak w zegarze HTC, pod spodem miesiąc i rok.": {
+        "en": "A big day of the month on flip cards like the old HTC clock, with month and year below.",
+        "zh": "像旧款 HTC 翻页时钟一样的大号日期，下方显示月份和年份。"},
+    "Pokazuj dzień tygodnia nad datą": {"en": "Show the weekday above the date", "zh": "在日期上方显示星期"},
+    "Niedziela w kolorze": {"en": "Sunday in color", "zh": "星期日彩色显示"},
+
+    # ------------------------------------------------------------------ czujnik CPU
+    "Obciążenie CPU, RAM i dysk oraz temperatura, obciążenie i pamięć karty graficznej (NVIDIA, AMD, Intel)\ndziałają od razu - aplikacja czyta je z Windows, tak jak Menedżer zadań.\nTemperatura procesora: Windows podaje ją zwykłym programom tylko na części laptopów. Przycisk\n„Włącz temperaturę CPU” powyżej instaluje wbudowany czujnik (sterownik PawnIO, ten sam co\nw LibreHardwareMonitor) - Windows raz zapyta o zgodę administratora, potem działa samo.": {
+        "en": "CPU load, RAM and disk, plus graphics card temperature, load and memory (NVIDIA, AMD, Intel)\nwork right "
+              "away - the app reads them from Windows, just like Task Manager.\nCPU temperature: Windows only gives it "
+              "to regular programs on some laptops. The\n\"Enable CPU temperature\" button above installs the built-in "
+              "sensor (the PawnIO driver, the same as\nin LibreHardwareMonitor) - Windows asks once for administrator "
+              "approval, then it works by itself.",
+        "zh": "CPU 负载、内存和磁盘，以及显卡（NVIDIA、AMD、Intel）的温度、负载和显存\n可直接使用——应用像任务管理器一样从 Windows 读取。\n"
+              "CPU 温度：Windows 只在部分笔记本电脑上向普通程序提供。上方的\n“启用 CPU 温度”按钮会安装内置传感器（PawnIO 驱动，与\n"
+              "LibreHardwareMonitor 相同）——Windows 只会请求一次管理员批准，之后自动运行。"},
+    "Logowanie wygasło": {"en": "Sign-in expired", "zh": "登录已过期"},
+    "Uruchom claude - odświeży logowanie": {"en": "Run claude - it will refresh the sign-in", "zh": "运行 claude——它会刷新登录"},
+    "temp. CPU: włącz czujnik w ustawieniach": {"en": "CPU temp: enable the sensor in settings", "zh": "CPU 温度：请在设置中启用传感器"},
+    "czujnik SmallTV": {"en": "SmallTV sensor", "zh": "SmallTV 传感器"},
+    "Włączony - czujnik startuje…": {"en": "Enabled - the sensor is starting…", "zh": "已启用——传感器正在启动…"},
+    "Wyłączony. Bez niego temperatura CPU jest widoczna tylko, jeśli Windows sam ją podaje.": {
+        "en": "Disabled. Without it the CPU temperature only shows if Windows provides it by itself.",
+        "zh": "已关闭。没有它时，只有 Windows 自行提供时才会显示 CPU 温度。"},
+    "Temperatura procesora": {"en": "CPU temperature", "zh": "CPU 温度"},
+    "Sprawdzam…": {"en": "Checking…", "zh": "正在检查…"},
+    "Wyłącz": {"en": "Disable", "zh": "关闭"},
+    "Działa: {info}": {"en": "Working: {info}", "zh": "运行中：{info}"},
+    "Czujnik działa, ale nie znalazł temperatury procesora: {info}": {
+        "en": "The sensor runs but found no CPU temperature: {info}", "zh": "传感器在运行，但未找到 CPU 温度：{info}"},
+    "Błąd czujnika: {info}": {"en": "Sensor error: {info}", "zh": "传感器错误：{info}"},
+    "Czekam na zgodę Windows i instaluję… (do minuty)": {"en": "Waiting for Windows approval and installing… (up to a minute)",
+                                                         "zh": "正在等待 Windows 批准并安装…（最多一分钟）"},
+    "Usuwam…": {"en": "Removing…", "zh": "正在移除…"},
+    "Włącz temperaturę CPU": {"en": "Enable CPU temperature", "zh": "启用 CPU 温度"},
+    "Windows zapyta raz o zgodę administratora. Aplikacja zainstaluje podpisany sterownik czujników PawnIO i małego pomocnika, który startuje razem z Windows i podaje temperaturę tylko na tym komputerze. „Wyłącz” usuwa oba.": {
+        "en": "Windows asks once for administrator approval. The app installs the signed PawnIO sensor driver and a small "
+              "helper that starts with Windows and shares the temperature only on this computer. \"Disable\" removes both.",
+        "zh": "Windows 会请求一次管理员批准。应用将安装已签名的 PawnIO 传感器驱动和一个随 Windows 启动的小助手，"
+              "温度只在本机内提供。“关闭”会同时移除两者。"},
+    "Anulowano - Windows nie dostał zgody.": {"en": "Cancelled - Windows did not get approval.", "zh": "已取消——Windows 未获得批准。"},
 
     # ------------------------------------------------------------------ Steam
     "OFFLINE": {"en": "OFFLINE", "zh": "离线"},

@@ -2,6 +2,7 @@
 """Rejestr ekranów. Kolejność tutaj = domyślna kolejność rotacji."""
 from .air import AirScreen
 from .alert import ALERT_DEFAULTS
+from .bigdate import BigDateScreen
 from .calendar import CalendarScreen
 from .gallery import GalleryScreen
 from .claude import ClaudeScreen
@@ -13,7 +14,7 @@ from .pc import PcScreen
 from .steam import SteamScreen
 from .weather import WeatherScreen
 
-SCREEN_CLASSES = [ClaudeScreen, WeatherScreen, PcScreen, MediaScreen, NewsScreen, SteamScreen, CalendarScreen, CountdownScreen,
+SCREEN_CLASSES = [ClaudeScreen, BigDateScreen, WeatherScreen, PcScreen, MediaScreen, NewsScreen, SteamScreen, CalendarScreen, CountdownScreen,
                   AirScreen, GitHubScreen, GalleryScreen]
 BY_KEY = {cls.KEY: cls for cls in SCREEN_CLASSES}
 
