@@ -1,0 +1,270 @@
+CI 2026-12-03T00:51:52
+
+=== Python ===
+Python 3.12.10
+
+=== Zależności ===
+Wersja: 1.4.0
+
+=== Testy ===
+PASS config: domyślne ustawienia
+PASS config: scalanie i nowe ekrany na końcu
+PASS config: zapis i odczyt
+PASS Claude: wykrywanie logowania
+PASS Claude: odświeżenie tokenu i pobranie limitów
+Odświeżanie logowania: HTTP 429 z http://127.0.0.1:61085/v1/oauth/token (json): {"error": {"type": "rate_limit_error"}}
+Odświeżanie logowania: serwer odmawia (za często) - następna próba za 5 min
+Claude: nie pobrano zużycia: Logowanie wygasło - Uruchom claude - odświeży logowanie
+Claude: nie pobrano zużycia: Logowanie wygasło - Uruchom claude - odświeży logowanie
+PASS Claude: odmowa odświeżenia - czekanie zamiast pętli
+PASS Claude: token odświeżony przez Claude Code jest przejmowany
+PASS PC: psutil+nvidia-smi+LHM
+PASS PC: parser LHM
+PASS Steam: ostatnia gra i biblioteka
+PASS Steam: okładka narysowana
+PASS Steam: missing()
+PASS Newsy: RSS+Atom, filtr wieku i duplikatów (5)
+PASS Newsy: nazwy źródeł
+PASS Newsy: karuzela przesuwa się przy każdym pokazaniu
+PASS Newsy: missing()
+Newsy: nie pobrano http://127.0.0.1:9/nie.xml: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>
+PASS Newsy: niedziałający kanał -> komunikat
+PASS GitHub: normalizacja nazwy
+PASS GitHub: statystyki, CI, ostatni commit
+GitHub: Nie znaleziono repo - Sprawdź nazwę; prywatne repo wymaga tokenu
+PASS GitHub: brak repo -> komunikat
+PASS Powietrze: geokodowanie, odczyt, prognoza 12 h
+PASS Pogoda: geokodowanie i odczyt
+PASS Pogoda: godziny przeliczone na UTC ze strefy miejsca
+PASS Pogoda: zapowiedź opadów (opady ok. 03:00 (80%))
+PASS Pogoda: ekran i podsumowanie
+PASS Pogoda: stopnie Fahrenheita
+Pogoda: Nie znaleziono miejscowości - Sprawdź nazwę: Nigdzie
+PASS Pogoda: zła albo pusta miejscowość
+PASS Pogoda: miejscowość przejęta z ekranu powietrza
+PASS Czujniki: atrapa 27,8°C nie jest pokazywana
+PASS Czujniki: prawdziwa strefa CPU
+PASS Czujniki: zmienna temperatura jest pokazywana
+PASS Czujniki: stała wartość mimo obciążenia odrzucona
+PASS Czujniki: wartości spoza zakresu
+PASS Czujniki: obciążenie karty jak w Menedżerze zadań
+PASS Czujniki: zajęta pamięć karty
+PASS Czujniki: odczyt nie wywraca się na tym systemie
+Powietrze: Nie znaleziono miejscowości - Sprawdź nazwę: Nigdzie
+PASS Powietrze: zła miejscowość
+PASS Kalendarz: parsowanie (VALARM, escape, 7 wydarzeń)
+PASS Kalendarz: tygodniowe MO,WE z wyjątkiem i przeniesieniem (7)
+PASS Kalendarz: EXDATE i RECURRENCE-ID
+PASS Kalendarz: strefa Windows + DURATION
+PASS Kalendarz: odwołane i zakończone pominięte
+PASS Kalendarz: 1. piątek miesiąca
+PASS Kalendarz: ekran z linku
+PASS Kalendarz: odliczanie (za 30 min)
+PASS Odliczanie: formaty dat
+PASS Odliczanie: tylko przyszłe
+PASS Hooki: instalacja z zachowaniem
+PASS Hooki: ponowna instalacja bez duplikatów
+PASS Hooki: odinstalowanie przywraca stan
+PASS Hooki: tłumaczenie zdarzenia
+PASS Serwer: start i blokada drugiej kopii
+PASS Serwer: wykrycie działającej kopii
+PASS Serwer: hook i otwieranie ustawień
+PASS Silnik: tylko włączone i skonfigurowane ekrany
+PASS Silnik: sprząta tylko swoje stare pliki
+PASS Silnik: pierwszy ekran wysłany i wybrany
+PASS Silnik: rotacja
+PASS Silnik: zmieniony ekran nadpisuje swój plik
+PASS Silnik: niezmieniony ekran tylko wybrany
+PASS Silnik: wyświetlany plik nie jest nadpisywany (a/b)
+PASS Silnik: powiadomienie
+PASS Silnik: po powiadomieniu wraca rotacja
+PASS Silnik: 'pokaż teraz' także dla ekranu spoza rotacji
+PASS Silnik: po 'pokaż teraz' rotacja wraca do normy
+Wysyłka obrazka nie powiodła się: [WinError 10061] No connection could be made because the target machine actively refused it
+Nie mogę połączyć się z http://127.0.0.1:61086: [WinError 10061] No connection could be made because the target machine actively refused it
+Nie mogę połączyć się z http://127.0.0.1:61086: [WinError 10061] No connection could be made because the target machine actively refused it
+PASS Silnik: ekran zmienił IP -> znaleziony
+PASS Silnik: działa pod nowym adresem
+PASS Silnik: brak adresu -> stan błędu
+PASS Silnik: pauza
+PASS Obrazki: folder, link Giphy, komentarze
+PASS Obrazki: GIF przycięty i zmniejszony (56 KB, 40 kl.)
+PASS Obrazki: zdjęcie z czarnymi pasami (bez przycinania)
+PASS Obrazki: brak listy
+Obrazki: C:\Users\RUNNER~1\AppData\Local\Temp\stv-test-eabze393\gify\brak.gif - Nie ma pliku - brak.gif
+PASS Obrazki: brakujący plik pominięty
+PASS Silnik: GIF wysłany jako .gif i pokazany przez ustawiony czas
+PASS Silnik: potem zdjęcie jako JPG
+PASS Silnik: GIF nie jest wysyłany drugi raz
+PASS Silnik: usunięty z listy GIF znika z pamięci ekranu
+PASS Silnik: SmallTV Ultra ({'img': '/image/stv_gallery_g086ad234_a.gif'})
+Za mało miejsca na ekranie na GIF: wolne 39 KB, potrzeba 76 KB
+PASS Silnik: za mało miejsca na GIF (Za mało miejsca na ekranie na GIF: wolne 39 KB, potrzeba 76 KB)
+PASS Silnik: po odrzuconym GIF-ie idzie zdjęcie
+PASS Powiadomienia: własny GIF po zakończeniu zadania
+PASS BIG DATE: ekran
+PASS Czujnik CPU: wybór temperatury
+PASS Ekrany: opisy są tekstem
+PASS Język: parametr {text} w tłumaczeniu
+PASS Obrazki: GIF prosty dla SmallTV (40 pełnych klatek, jedna paleta)
+PASS Demo: wszystkie ekrany się rysują
+PASS Demo: ekrany w trzech językach
+PASS Tłumaczenia: komunikaty błędów przechodzą przez _()
+PASS Tłumaczenia: komplet en/zh (443 tekstów)
+PASS Tłumaczenia: te same parametry {…}
+PASS Tłumaczenia: brak nieużywanych wpisów
+PASS Język: angielski
+PASS Język: chiński
+PASS Język: chiński tekst łamany po znakach
+PASS Język: polski
+PASS Język: aktualizacja z 1.0 zostawia polski
+PASS Język: domyślne newsy zależne od języka
+PASS Licencja: MIT, kopia w aplikacji zgodna
+PASS Wygląd: flagi
+PASS Tray: ikony stanu
+
+102/102 OK
+
+=== Autotest ze źródeł ===
+SmallTV Dashboard 1.4.0 selftest, frozen=False, python=3.12.10
+OK    fonty: ('Inter', 'Bold')
+OK    ekrany demo (pl/en/zh): 108 obrazków
+OK    czcionka chińska: Microsoft YaHei Bold
+OK    konfiguracja: ['air', 'alerts', 'auto_discover', 'bigdate', 'calendar']
+OK    ikona tray: (64, 64)
+OK    psutil: 4
+OK    GIF (przygotowanie): gif, 4 KB
+OK    pystray: pystray._win32
+OK    autostart (polecenie): "C:\hostedtoolcache\windows\Python\3.12.10\x64\pythonw.exe" "D:\a\smalltv-dashboard\smalltv-dashboard\run.py" --background
+OK    muzyka (winrt): winrt=True, nic nie gra
+OK    strefy czasowe: Europe/Warsaw
+OK    czujniki Windows: karty: Microsoft Hyper-V Video (0 MB), Microsoft Hyper-V Video (0 MB); liczniki: tz_hp, tz, gpu, vram; enum=0x0 n=34 [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0] [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0]; strefy={}; odczyt={}
+OK    czujnik CPU (biblioteka): brak bibliotek (wersja ze źródeł)
+OK    okno ustawień: 15 zakładek, motywy ciemny/jasny, języki zh/en/pl
+WYNIK: OK
+
+
+=== Biblioteki czujników (LibreHardwareMonitorLib + PawnIO) ===
+LibreHardwareMonitorLib 0.9.6: foldery lib: ['net10.0', 'net472', 'net8.0', 'net9.0', 'netstandard2.0']
+LibreHardwareMonitorLib 0.9.6: net472 -> LibreHardwareMonitorLib.dll
+DiskInfoToolkit 1.1.2: foldery lib: ['net10.0', 'net472', 'net481', 'net8.0', 'net9.0', 'netstandard2.0']
+DiskInfoToolkit 1.1.2: net472 -> DiskInfoToolkit.dll
+BlackSharp.Core 1.0.7: foldery lib: ['net10.0', 'net472', 'net481', 'net8.0', 'net9.0', 'netstandard2.0']
+BlackSharp.Core 1.0.7: net472 -> BlackSharp.Core.dll
+System.Memory 4.6.3: foldery lib: ['net462', 'netstandard2.0']
+System.Memory 4.6.3: net462 -> System.Memory.dll
+System.Buffers 4.6.1: foldery lib: ['net462', 'netstandard2.0']
+System.Buffers 4.6.1: net462 -> System.Buffers.dll
+System.Numerics.Vectors 4.6.1: foldery lib: ['net462', 'netstandard2.0']
+System.Numerics.Vectors 4.6.1: net462 -> System.Numerics.Vectors.dll
+System.Runtime.CompilerServices.Unsafe 6.1.2: foldery lib: ['net462', 'net6.0', 'netstandard2.0']
+System.Runtime.CompilerServices.Unsafe 6.1.2: net462 -> System.Runtime.CompilerServices.Unsafe.dll
+HidSharp 2.6.4: foldery lib: ['net35', 'netstandard2.0']
+HidSharp 2.6.4: netstandard2.0 -> HidSharp.dll
+RAMSPDToolkit-NDD 1.4.2: foldery lib: ['net10.0', 'net472', 'net481', 'net8.0', 'net9.0', 'netstandard2.0']
+RAMSPDToolkit-NDD 1.4.2: net472 -> RAMSPDToolkit-NDD.dll
+System.Management 10.0.0: foldery lib: ['net10.0', 'net8.0', 'net9.0', 'netstandard2.0']
+System.Management 10.0.0: netstandard2.0 -> System.Management.dll
+System.CodeDom 10.0.0: foldery lib: ['net10.0', 'net462', 'net8.0', 'net9.0', 'netstandard2.0']
+System.CodeDom 10.0.0: net462 -> System.CodeDom.dll
+System.Threading.AccessControl 10.0.3: foldery lib: ['net10.0', 'net462', 'net8.0', 'net9.0', 'netstandard2.0']
+System.Threading.AccessControl 10.0.3: net462 -> System.Threading.AccessControl.dll
+System.Security.AccessControl 6.0.0: foldery lib: ['net461', 'net6.0', 'netstandard2.0']
+System.Security.AccessControl 6.0.0: net461 -> System.Security.AccessControl.dll, System.Security.AccessControl.dll
+System.Security.Principal.Windows 5.0.0: foldery lib: ['net46', 'net461', 'netcoreapp2.0', 'netcoreapp2.1', 'netstandard1.3', 'netstandard2.0']
+System.Security.Principal.Windows 5.0.0: net461 -> System.Security.Principal.Windows.dll, System.Security.Principal.Windows.dll
+System.Security.Claims 4.3.0: foldery lib: ['net46', 'netstandard1.3']
+System.Security.Claims 4.3.0: net46 -> System.Security.Claims.dll
+PawnIO_setup.exe: 3331 KB
+
+=== PyInstaller ===
+358 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.10
+359 INFO: Python: 3.12.10
+385 INFO: Platform: Windows-2025Server-10.0.26100-SP0
+385 INFO: Python environment: C:\hostedtoolcache\windows\Python\3.12.10\x64
+386 INFO: wrote D:\a\smalltv-dashboard\smalltv-dashboard\SmallTVDashboard.spec
+15150 WARNING: Hidden import "pycparser.lextab" not found!
+15152 WARNING: Hidden import "pycparser.yacctab" not found!
+Rozmiar aplikacji: 55.4 MB
+
+=== Autotest: D:\a\smalltv-dashboard\smalltv-dashboard\dist\SmallTVDashboard\SmallTVDashboard.exe ===
+SmallTV Dashboard 1.4.0 selftest, frozen=True, python=3.12.10
+OK    fonty: ('Inter', 'Bold')
+OK    ekrany demo (pl/en/zh): 108 obrazków
+OK    czcionka chińska: Microsoft YaHei Bold
+OK    konfiguracja: ['air', 'alerts', 'auto_discover', 'bigdate', 'calendar']
+OK    ikona tray: (64, 64)
+OK    psutil: 4
+OK    GIF (przygotowanie): gif, 4 KB
+OK    pystray: pystray._win32
+OK    autostart (polecenie): "D:\a\smalltv-dashboard\smalltv-dashboard\dist\SmallTVDashboard\SmallTVDashboard.exe" --background
+OK    muzyka (winrt): winrt=True, nic nie gra
+OK    strefy czasowe: Europe/Warsaw
+OK    czujniki Windows: karty: Microsoft Hyper-V Video (0 MB), Microsoft Hyper-V Video (0 MB); liczniki: tz_hp, tz, gpu, vram; enum=0x0 n=34 [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0] [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0]; strefy={}; odczyt={}
+OK    czujnik CPU (biblioteka): INTEL XEON PLATINUM 8573C; PawnIO: False; czujniki: brak (bez uprawnień)
+OK    okno ustawień: 15 zakładek, motywy ciemny/jasny, języki zh/en/pl
+WYNIK: OK
+
+=== Test działania aplikacji ===
+OK   ekrany wysłane na SmallTV: ['stv_air', 'stv_bigdate', 'stv_countdown', 'stv_news', 'stv_pc', 'stv_weather']
+OK   motyw albumu ustawiony
+OK   powiadomienie z Claude Code wyświetlone
+INFO zużycie: RAM 90 MB, CPU średnio 0.12% (20 s, 1 proces/y)
+OK   pamięć poniżej 250 MB
+OK   brak błędów w logu (0)
+INFO log aplikacji (ostatnie linie):
+     2026-12-03 00:53:18 INFO smalltv-engine: Silnik wystartował
+     2026-12-03 00:53:18 INFO MainThread: SmallTV Dashboard 1.4.0 uruchomiony (dane: C:\Users\RUNNER~1\AppData\Local\Temp\smoke-bb2n8f89)
+     2026-12-03 00:53:18 INFO smalltv-engine: Czujniki Windows: karty: Microsoft Hyper-V Video (0 MB), Microsoft Hyper-V Video (0 MB); liczniki: tz_hp, tz, gpu, vram
+     2026-12-03 00:53:18 INFO smalltv-engine: Ekrany w rotacji: bigdate, weather, pc, news, countdown, air
+     2026-12-03 00:53:18 INFO smalltv-engine: SmallTV 127.0.0.1:61288 gotowy (model: pro)
+     2026-12-03 00:53:48 INFO Thread-2 (process_request_thread): Claude Code: stop (projekt)
+OK   aplikacja nadal działa
+WYNIK: OK
+
+=== Zrzuty okna ustawień ===
+ui: kod 0, plików: 15
+dark: kod 0, plików: 15
+en: kod 0, plików: 15
+zh: kod 0, plików: 15
+demo zh (czcionka Windows): kod 0
+
+=== Paczka przenośna ===
+
+=== Instalator ===
+
+=== Test instalatora ===
+Autostart po instalacji: "C:\Users\runneradmin\AppData\Local\Programs\SmallTV Dashboard\SmallTVDashboard.exe" --background
+
+=== Autotest: C:\Users\runneradmin\AppData\Local\Programs\SmallTV Dashboard\SmallTVDashboard.exe ===
+SmallTV Dashboard 1.4.0 selftest, frozen=True, python=3.12.10
+OK    fonty: ('Inter', 'Bold')
+OK    ekrany demo (pl/en/zh): 108 obrazków
+OK    czcionka chińska: Microsoft YaHei Bold
+OK    konfiguracja: ['air', 'alerts', 'auto_discover', 'bigdate', 'calendar']
+OK    ikona tray: (64, 64)
+OK    psutil: 4
+OK    GIF (przygotowanie): gif, 4 KB
+OK    pystray: pystray._win32
+OK    autostart (polecenie): "C:\Users\runneradmin\AppData\Local\Programs\SmallTV Dashboard\SmallTVDashboard.exe" --background
+OK    muzyka (winrt): winrt=True, nic nie gra
+OK    strefy czasowe: Europe/Warsaw
+OK    czujniki Windows: karty: Microsoft Hyper-V Video (0 MB), Microsoft Hyper-V Video (0 MB); liczniki: tz_hp, tz, gpu, vram; enum=0x0 n=34 [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0] [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0]; strefy={}; odczyt={}
+OK    czujnik CPU (biblioteka): INTEL XEON PLATINUM 8573C; PawnIO: False; czujniki: brak (bez uprawnień)
+OK    okno ustawień: 15 zakładek, motywy ciemny/jasny, języki zh/en/pl
+WYNIK: OK
+
+=== Czujnik temperatury CPU: instalacja (CI działa jako administrator) ===
+instalacja: kod 0
+{"ok": true, "message": "PawnIO: kod 0; kopia: C:\\Program Files\\SmallTV Dashboard\\sensors; zadanie uruchomione", "ts": 1796259338.6644785}
+odpowiedź pomocnika: {"cpu_temp":null,"ok":false,"error":"start","version":"1.4.0"}
+odpowiedź pomocnika: {"cpu_temp":null,"cpu_name":"INTEL XEON PLATINUM 8573C","sensors":{},"ok":false,"pawnio":true,"version":"1.4.0","ts":1796259339.9435859,"error":"brak czujnika temperatury"}
+  log: 2026-12-03 00:55:39,408 INFO Pomocnik czujników 1.4.0 wystartował (PawnIO: True)
+  log: 2026-12-03 00:55:39,935 INFO Procesor: INTEL XEON PLATINUM 8573C
+zadanie:  | Folder: \ | HostName:      runnervmop6rv | TaskName:      \SmallTV Dashboard Sensors | Next Run Time: N/A | Status:        Running | Logon Mode:    Interactive/Background
+odinstalowanie czujnika: kod 0, pomocnik nadal działa: False, zadanie istnieje: False
+Instalacja i deinstalacja OK
+Plik: SmallTV-Dashboard-portable-1.4.0.zip (28.7 MB)
+Plik: SmallTV-Dashboard-Setup-1.4.0.exe (22.5 MB)
+
+WSZYSTKO OK

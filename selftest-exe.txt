@@ -1,0 +1,16 @@
+SmallTV Dashboard 1.4.0 selftest, frozen=True, python=3.12.10
+OK    fonty: ('Inter', 'Bold')
+OK    ekrany demo (pl/en/zh): 108 obrazków
+OK    czcionka chińska: Microsoft YaHei Bold
+OK    konfiguracja: ['air', 'alerts', 'auto_discover', 'bigdate', 'calendar']
+OK    ikona tray: (64, 64)
+OK    psutil: 4
+OK    GIF (przygotowanie): gif, 4 KB
+OK    pystray: pystray._win32
+OK    autostart (polecenie): "D:\a\smalltv-dashboard\smalltv-dashboard\dist\SmallTVDashboard\SmallTVDashboard.exe" --background
+OK    muzyka (winrt): winrt=True, nic nie gra
+OK    strefy czasowe: Europe/Warsaw
+OK    czujniki Windows: karty: Microsoft Hyper-V Video (0 MB), Microsoft Hyper-V Video (0 MB); liczniki: tz_hp, tz, gpu, vram; enum=0x0 n=34 [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0] [?: reg=0xc0000034 seg=0x0/0MB perf=0xc000000d/0]; strefy={}; odczyt={}
+OK    czujnik CPU (biblioteka): INTEL XEON PLATINUM 8573C; PawnIO: False; czujniki: brak (bez uprawnień)
+OK    okno ustawień: 15 zakładek, motywy ciemny/jasny, języki zh/en/pl
+WYNIK: OK
