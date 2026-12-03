@@ -120,6 +120,7 @@ try {
 
     Get-ChildItem dist -File | ForEach-Object { Say ("Plik: {0} ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
     Say "`nWSZYSTKO OK"
+    exit 0
 }
 catch {
     Say "`nBŁĄD: $_"
