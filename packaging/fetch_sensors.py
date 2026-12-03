@@ -41,11 +41,17 @@ def _norm(tfm: str) -> str:
 
 
 def lib_dirs(names) -> dict:
+    """Foldery z bibliotekami: lib/<tfm>/ albo runtimes/<rid>/lib/<tfm>/ (bierzemy win/win-x64)."""
     out: dict = {}
     for n in names:
-        parts = n.split("/")
-        if len(parts) >= 3 and parts[0].lower() == "lib" and n.lower().endswith(".dll"):
+        if not n.lower().endswith(".dll"):
+            continue
+        parts = n.replace("\\", "/").split("/")
+        low = [x.lower() for x in parts]
+        if len(parts) >= 3 and low[0] == "lib":
             out.setdefault(_norm(parts[1]), []).append(n)
+        elif len(parts) >= 5 and low[0] == "runtimes" and low[1] in ("win", "win-x64") and low[2] == "lib":
+            out.setdefault(_norm(parts[3]), []).append(n)
     return out
 
 
@@ -57,6 +63,8 @@ def fetch(pkg: str, ver: str, seen: set, require: bool = False) -> bool:
     names = z.namelist()
     dirs = lib_dirs(names)
     print(f"{pkg} {ver}: foldery lib: {sorted(dirs)}")
+    if not dirs:
+        print("  zawartość paczki:", ", ".join(n for n in names if not n.endswith((".xml", ".p7s")))[:1500])
     if require and not any(t in dirs for t in LIBS):
         return False
     seen.add(pkg.lower())
