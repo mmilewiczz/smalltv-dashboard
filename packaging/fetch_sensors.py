@@ -4,6 +4,7 @@ import io
 import json
 import re
 import sys
+import urllib.parse
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -33,15 +34,34 @@ def latest(pkg: str, minimum: str = "") -> str:
     return sorted(stable, key=key)[-1]
 
 
-def fetch(pkg: str, ver: str, seen: set):
+def _norm(tfm: str) -> str:
+    t = urllib.parse.unquote(tfm).lower()
+    m = re.match(r"\.netframework(\d)\.(\d)(?:\.(\d))?$", t)
+    return f"net{m.group(1)}{m.group(2)}{m.group(3) or ''}" if m else t
+
+
+def lib_dirs(names) -> dict:
+    out: dict = {}
+    for n in names:
+        parts = n.split("/")
+        if len(parts) >= 3 and parts[0].lower() == "lib" and n.lower().endswith(".dll"):
+            out.setdefault(_norm(parts[1]), []).append(n)
+    return out
+
+
+def fetch(pkg: str, ver: str, seen: set, require: bool = False) -> bool:
     if pkg.lower() in seen:
-        return
-    seen.add(pkg.lower())
+        return True
     data = get(f"{NUGET}/{pkg.lower()}/{ver}/{pkg.lower()}.{ver}.nupkg")
     z = zipfile.ZipFile(io.BytesIO(data))
     names = z.namelist()
+    dirs = lib_dirs(names)
+    print(f"{pkg} {ver}: foldery lib: {sorted(dirs)}")
+    if require and not any(t in dirs for t in LIBS):
+        return False
+    seen.add(pkg.lower())
     for tfm in LIBS:
-        dlls = [n for n in names if n.lower().startswith(f"lib/{tfm}/") and n.lower().endswith(".dll")]
+        dlls = dirs.get(tfm)
         if dlls:
             for n in dlls:
                 (OUT / Path(n).name).write_bytes(z.read(n))
@@ -65,12 +85,22 @@ def fetch(pkg: str, ver: str, seen: set):
             fetch(dep, v, seen)
         except Exception as e:  # noqa: BLE001
             print(f"  zależność {dep} {v}: {e}")
+    return True
 
 
 def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
-    ver = latest("LibreHardwareMonitorLib", "0.9.5")
-    fetch("LibreHardwareMonitorLib", ver, set())
+    vers = json.loads(get(f"{NUGET}/librehardwaremonitorlib/index.json"))["versions"]
+    key = lambda v: [int(x) if x.isdigit() else 0 for x in re.split(r"[.\-]", v)]  # noqa: E731
+    cands = sorted([v for v in vers if "-" not in v and key(v) >= key("0.9.5")], key=key, reverse=True)
+    ver = ""
+    for v in cands:  # najnowsza wersja, która ma bibliotekę dla .NET Framework (pythonnet „netfx”)
+        if fetch("LibreHardwareMonitorLib", v, set(), require=True):
+            ver = v
+            break
+    if not ver:
+        print("Żadna wersja LibreHardwareMonitorLib >= 0.9.5 nie ma biblioteki dla .NET Framework")
+        return 1
     (OUT / "PawnIO_setup.exe").write_bytes(get(PAWNIO))
     print("PawnIO_setup.exe:", (OUT / "PawnIO_setup.exe").stat().st_size // 1024, "KB")
     (OUT / "VERSION.txt").write_text(f"LibreHardwareMonitorLib {ver} (MPL-2.0)\nPawnIO (namazso)\n", encoding="utf-8")
